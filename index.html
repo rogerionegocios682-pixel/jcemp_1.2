@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JC Emp Gestor v1.2 — Gestão de Despacho e Entregas</title>
+  <title>JC Emp Gestor v1.3 — Gestão de Despacho e Entregas</title>
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -77,6 +77,55 @@
   <!-- Container Global de Notificações (Toasts) -->
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
 
+  <!-- Modal de Motivo do Cancelamento -->
+  <div id="modal-cancelamento" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+      <div class="p-5 bg-red-50 border-b border-red-100 flex items-center justify-between">
+        <div class="flex items-center gap-2.5 text-red-700">
+          <i data-lucide="x-circle" class="w-5 h-5"></i>
+          <h3 class="font-bold text-base">Cancelar Corrida / Pedido</h3>
+        </div>
+        <button type="button" onclick="closeCancelModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-cancelamento" class="p-6 space-y-4">
+        <input type="hidden" id="cancel-pedido-id" />
+        <p class="text-sm text-slate-600">
+          Você está cancelando o pedido <strong id="cancel-pedido-label" class="text-slate-900">#0000</strong>. Informe o motivo do cancelamento abaixo:
+        </p>
+        <div>
+          <label for="cancel-motivo" class="block text-xs font-semibold text-slate-700 uppercase mb-1.5">
+            Motivo do Cancelamento <span class="text-red-500">*</span>
+          </label>
+          <textarea
+            id="cancel-motivo"
+            rows="3"
+            required
+            placeholder="Ex: Cliente desistiu do pedido, endereço não localizado, loja fechada..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition"
+          ></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button
+            type="button"
+            onclick="closeCancelModal()"
+            class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition"
+          >
+            Voltar
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold shadow-sm transition flex items-center gap-1.5"
+          >
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span>Confirmar Cancelamento</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- =====================================================================
        TELA 1: LOGIN
   ====================================================================== -->
@@ -90,7 +139,7 @@
         </div>
         <div class="flex items-center justify-center gap-2">
           <h1 class="text-2xl font-extrabold text-white tracking-tight">JC Emp Gestor</h1>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.2</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.3</span>
         </div>
         <p class="text-slate-400 text-sm mt-1">Central de Despacho e Controle de Entregas</p>
       </div>
@@ -161,7 +210,7 @@
         <div>
           <div class="flex items-center gap-1.5">
             <span class="font-bold text-base leading-tight">JC Emp Gestor</span>
-            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.2</span>
+            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.3</span>
           </div>
           <span class="text-[11px] text-slate-400 block" id="mobile-user-role">Administrador</span>
         </div>
@@ -186,7 +235,7 @@
             <div>
               <div class="flex items-center gap-2">
                 <h2 class="font-extrabold text-white text-base tracking-tight leading-none">JC Emp Gestor</h2>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.2</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.3</span>
               </div>
               <span class="text-xs text-slate-400 mt-1 block">Despacho & Logística</span>
             </div>
@@ -265,7 +314,7 @@
         </button>
 
         <div class="pt-1 text-center">
-          <span class="text-[11px] text-slate-500 font-medium">JC Emp Gestor • Versão 1.2</span>
+          <span class="text-[11px] text-slate-500 font-medium">JC Emp Gestor • Versão 1.3</span>
         </div>
       </div>
     </aside>
@@ -401,7 +450,7 @@
                   <th class="py-3.5 px-4 font-semibold">Cliente / Telefone</th>
                   <th class="py-3.5 px-4 font-semibold">Motoboy</th>
                   <th class="py-3.5 px-4 font-semibold">Taxa</th>
-                  <th class="py-3.5 px-4 font-semibold">Status</th>
+                  <th class="py-3.5 px-4 font-semibold">Status / Confirmar Corrida</th>
                 </tr>
               </thead>
               <tbody id="dashboard-recent-table" class="divide-y divide-slate-100 text-sm">
@@ -996,7 +1045,8 @@
           bairroId: 'bai-1',
           valorTaxa: 8.00,
           motoboyId: 'mot-2',
-          status: 'DESPACHADO',
+          status: 'EM_ROTA',
+          motivoCancelamento: '',
           despachadoEm: getRelativeDateISO(0, 14, 45)
         },
         {
@@ -1288,7 +1338,9 @@
 
       const pedidosHoje = db.pedidos.filter(p => new Date(p.despachadoEm).toDateString() === todayStr);
       const pedidosSemana = db.pedidos.filter(p => new Date(p.despachadoEm) >= sevenDaysAgo);
-      const faturamentoSemana = pedidosSemana.reduce((acc, p) => acc + Number(p.valorTaxa || 0), 0);
+      const faturamentoSemana = pedidosSemana
+        .filter(p => p.status !== 'CANCELADO')
+        .reduce((acc, p) => acc + Number(p.valorTaxa || 0), 0);
       const motoboysAtivos = db.motoboys.filter(m => m.ativo).length;
 
       document.getElementById('kpi-pedidos-hoje').textContent = pedidosHoje.length;
@@ -1331,7 +1383,7 @@
       // Ranking de Motoboys na Semana
       const rankingContainer = document.getElementById('ranking-motoboys');
       const ranking = db.motoboys.map(m => {
-        const corridas = pedidosSemana.filter(p => p.motoboyId === m.id);
+        const corridas = pedidosSemana.filter(p => p.motoboyId === m.id && p.status !== 'CANCELADO');
         const total = corridas.reduce((acc, p) => acc + (m.valorCorrida ? Number(m.valorCorrida) : Number(p.valorTaxa)), 0);
         return { ...m, qtd: corridas.length, total };
       }).sort((a, b) => b.qtd - a.qtd);
@@ -1365,9 +1417,6 @@
         : recent.map(p => {
           const loja = db.lojas.find(l => l.id === p.lojaId);
           const motoboy = db.motoboys.find(m => m.id === p.motoboyId);
-          const statusBadge = p.status === 'ENTREGUE'
-            ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">Entregue</span>'
-            : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700">Em Rota</span>';
 
           return `
             <tr class="hover:bg-slate-50/80 transition">
@@ -1380,10 +1429,11 @@
               </td>
               <td class="py-3.5 px-4 text-slate-700">${motoboy ? motoboy.nome : '—'}</td>
               <td class="py-3.5 px-4 font-semibold text-emerald-700">${formatBRL(p.valorTaxa)}</td>
-              <td class="py-3.5 px-4">${statusBadge}</td>
+              <td class="py-3.5 px-4">${renderStatusBadgeAndControls(p)}</td>
             </tr>
           `;
         }).join('');
+      lucide.createIcons();
     }
 
     // =========================================================================
@@ -1498,7 +1548,8 @@
         bairroId,
         valorTaxa: bairro ? Number(bairro.taxa) : 0,
         motoboyId,
-        status: 'DESPACHADO',
+        status: 'EM_ROTA',
+        motivoCancelamento: '',
         despachadoEm: new Date().toISOString()
       };
 
@@ -1542,11 +1593,6 @@
           const motoboy = db.motoboys.find(m => m.id === p.motoboyId);
           const bairro = db.bairros.find(b => b.id === p.bairroId);
 
-          const isEntregue = p.status === 'ENTREGUE';
-          const statusBadge = isEntregue
-            ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">Entregue</span>'
-            : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700">Despachado</span>';
-
           return `
             <tr class="hover:bg-slate-50/80 transition">
               <td class="py-3.5 px-4 font-bold text-slate-900">#${p.numeroPedido}</td>
@@ -1562,13 +1608,8 @@
               </td>
               <td class="py-3.5 px-4 font-medium text-slate-800">${motoboy ? motoboy.nome : '—'}</td>
               <td class="py-3.5 px-4 text-xs text-slate-500">${formatDateTime(p.despachadoEm)}</td>
-              <td class="py-3.5 px-4">${statusBadge}</td>
+              <td class="py-3.5 px-4">${renderStatusBadgeAndControls(p)}</td>
               <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
-                ${!isEntregue ? `
-                  <button onclick="markPedidoEntregue('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition" title="Confirmar Entrega">
-                    Concluir
-                  </button>
-                ` : ''}
                 <button onclick="deletePedido('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition" title="Estornar / Excluir">
                   Excluir
                 </button>
@@ -1576,17 +1617,121 @@
             </tr>
           `;
         }).join('');
+      lucide.createIcons();
     }
 
-    function markPedidoEntregue(id) {
+    function getNormalizedStatus(status) {
+      if (status === 'ENTREGUE') return 'ENTREGUE';
+      if (status === 'CANCELADO') return 'CANCELADO';
+      return 'EM_ROTA';
+    }
+
+    function getStatusLabel(status) {
+      const norm = getNormalizedStatus(status);
+      if (norm === 'ENTREGUE') return 'Pedido Entregue';
+      if (norm === 'CANCELADO') return 'Cancelado';
+      return 'Em Rota';
+    }
+
+    function renderStatusBadgeAndControls(p) {
+      const norm = getNormalizedStatus(p.status);
+      const badgeHtml = norm === 'ENTREGUE'
+        ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Pedido Entregue</span>'
+        : norm === 'CANCELADO'
+          ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200">Cancelado</span>'
+          : '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">Em Rota</span>';
+
+      const motivoHtml = (norm === 'CANCELADO' && p.motivoCancelamento)
+        ? `<div class="mt-1.5 text-[11px] text-red-700 bg-red-50/80 border border-red-200/80 rounded-lg px-2 py-1 max-w-[230px] leading-snug"><strong>Motivo:</strong> ${p.motivoCancelamento}</div>`
+        : '';
+
+      return `
+        <div class="flex flex-col items-start">
+          ${badgeHtml}
+          <div class="flex flex-wrap items-center gap-1 mt-1.5" role="group" aria-label="Confirmar status da corrida">
+            <button
+              type="button"
+              onclick="updatePedidoStatus('${p.id}', 'EM_ROTA')"
+              class="px-2 py-1 rounded-md text-[11px] font-semibold transition border ${norm === 'EM_ROTA' ? 'bg-amber-500 text-white border-amber-600 shadow-2xs' : 'bg-white hover:bg-amber-50 text-slate-600 border-slate-200'}"
+              title="Marcar como Em Rota"
+            >
+              Em Rota
+            </button>
+            <button
+              type="button"
+              onclick="updatePedidoStatus('${p.id}', 'ENTREGUE')"
+              class="px-2 py-1 rounded-md text-[11px] font-semibold transition border ${norm === 'ENTREGUE' ? 'bg-emerald-600 text-white border-emerald-700 shadow-2xs' : 'bg-white hover:bg-emerald-50 text-slate-600 border-slate-200'}"
+              title="Confirmar Pedido Entregue"
+            >
+              Pedido Entregue
+            </button>
+            <button
+              type="button"
+              onclick="openCancelModal('${p.id}')"
+              class="px-2 py-1 rounded-md text-[11px] font-semibold transition border ${norm === 'CANCELADO' ? 'bg-red-600 text-white border-red-700 shadow-2xs' : 'bg-white hover:bg-red-50 text-slate-600 border-slate-200'}"
+              title="Cancelar Pedido e Informar Motivo"
+            >
+              Cancelado
+            </button>
+          </div>
+          ${motivoHtml}
+        </div>
+      `;
+    }
+
+    function updatePedidoStatus(id, newStatus) {
+      const p = db.pedidos.find(item => item.id === id);
+      if (!p) return;
+      p.status = newStatus;
+      if (newStatus !== 'CANCELADO') {
+        p.motivoCancelamento = '';
+      }
+      saveDB();
+      if (currentView === 'dashboard') renderDashboard();
+      if (currentView === 'despacho') renderPedidosTable();
+      if (currentView === 'relatorios') renderReport();
+      showToast(`Pedido #${p.numeroPedido} atualizado para "${getStatusLabel(newStatus)}"!`);
+    }
+
+    function openCancelModal(id) {
+      const p = db.pedidos.find(item => item.id === id);
+      if (!p) return;
+      document.getElementById('cancel-pedido-id').value = p.id;
+      document.getElementById('cancel-pedido-label').textContent = `#${p.numeroPedido} (${p.codigoPedido})`;
+      document.getElementById('cancel-motivo').value = p.motivoCancelamento || '';
+      const modal = document.getElementById('modal-cancelamento');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons({ nodes: [modal] });
+      setTimeout(() => document.getElementById('cancel-motivo').focus(), 50);
+    }
+
+    function closeCancelModal() {
+      const modal = document.getElementById('modal-cancelamento');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('form-cancelamento').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const id = document.getElementById('cancel-pedido-id').value;
+      const motivo = document.getElementById('cancel-motivo').value.trim();
+      if (!motivo) {
+        showToast('Por favor, informe o motivo do cancelamento.', 'warning');
+        return;
+      }
       const p = db.pedidos.find(item => item.id === id);
       if (p) {
-        p.status = 'ENTREGUE';
+        p.status = 'CANCELADO';
+        p.motivoCancelamento = motivo;
         saveDB();
-        renderPedidosTable();
-        showToast(`Pedido #${p.numeroPedido} marcado como Entregue!`);
+        closeCancelModal();
+        if (currentView === 'dashboard') renderDashboard();
+        if (currentView === 'despacho') renderPedidosTable();
+        if (currentView === 'relatorios') renderReport();
+        showToast(`Pedido #${p.numeroPedido} cancelado com motivo registrado.`, 'warning');
       }
-    }
+    });
 
     function deletePedido(id) {
       const idx = db.pedidos.findIndex(item => item.id === id);
@@ -1876,8 +2021,9 @@
       const periodText = `${startVal ? startVal.split('-').reverse().join('/') : 'Início'} até ${endVal ? endVal.split('-').reverse().join('/') : 'Hoje'}`;
       document.getElementById('rel-period-badge').textContent = `Período: ${periodText}`;
 
-      const totalCorridas = orders.length;
-      const valorTotalTaxas = orders.reduce((acc, p) => acc + Number(p.valorTaxa || 0), 0);
+      const activeOrders = orders.filter(p => getNormalizedStatus(p.status) !== 'CANCELADO');
+      const totalCorridas = activeOrders.length;
+      const valorTotalTaxas = activeOrders.reduce((acc, p) => acc + Number(p.valorTaxa || 0), 0);
       const ticketMedio = totalCorridas > 0 ? valorTotalTaxas / totalCorridas : 0;
 
       document.getElementById('rel-kpi-corridas').textContent = totalCorridas;
@@ -1889,7 +2035,7 @@
       if (tipo === 'motoboy') {
         document.getElementById('rel-table-title').textContent = 'Relatório por Motoboy — Corridas, Valores e Códigos dos Pedidos';
         const rowsData = db.motoboys.map(m => {
-          const mOrders = orders.filter(p => p.motoboyId === m.id);
+          const mOrders = activeOrders.filter(p => p.motoboyId === m.id);
           const totalReceber = mOrders.reduce((acc, p) => {
             const val = m.valorCorrida ? Number(m.valorCorrida) : Number(p.valorTaxa);
             return acc + val;
@@ -1941,7 +2087,7 @@
         document.getElementById('rel-table-title').textContent = 'Relatório por Empresa / Loja — Faturamento e Códigos';
         const rowsData = db.empresas.map(emp => {
           const empLojasIds = db.lojas.filter(l => l.empresaId === emp.id).map(l => l.id);
-          const empOrders = orders.filter(p => empLojasIds.includes(p.lojaId));
+          const empOrders = activeOrders.filter(p => empLojasIds.includes(p.lojaId));
           const total = empOrders.reduce((acc, p) => acc + Number(p.valorTaxa), 0);
           const codigos = empOrders.map(p => `#${p.numeroPedido} (${p.codigoPedido})`).join(', ') || '—';
           return {
@@ -1990,13 +2136,13 @@
         document.getElementById('rel-table-title').textContent = 'Relatório Consolidado Semanal / Mensal — Detalhamento por Pedido';
         lastReportExportData = {
           title: 'Relatorio Detalhado de Pedidos (Semanal / Mensal)',
-          subtitle: `Periodo: ${periodText} | Corridas: ${totalCorridas} | Total: ${formatBRL(valorTotalTaxas)}`,
-          headers: ['Pedido', 'Codigo', 'Loja', 'Motoboy', 'Bairro', 'Data/Hora', 'Taxa'],
+          subtitle: `Periodo: ${periodText} | Corridas Validas: ${totalCorridas} | Total: ${formatBRL(valorTotalTaxas)}`,
+          headers: ['Pedido', 'Codigo', 'Loja', 'Motoboy', 'Status / Motivo', 'Data/Hora', 'Taxa'],
           rows: orders.map(p => {
             const loja = db.lojas.find(l => l.id === p.lojaId)?.nome || '—';
             const motoboy = db.motoboys.find(m => m.id === p.motoboyId)?.nome || '—';
-            const bairro = db.bairros.find(b => b.id === p.bairroId)?.nome || '—';
-            return [`#${p.numeroPedido}`, p.codigoPedido, loja, motoboy, bairro, formatDateTime(p.despachadoEm), formatBRL(p.valorTaxa)];
+            const stLabel = getStatusLabel(p.status) + (p.status === 'CANCELADO' && p.motivoCancelamento ? ` (${p.motivoCancelamento})` : '');
+            return [`#${p.numeroPedido}`, p.codigoPedido, loja, motoboy, stLabel, formatDateTime(p.despachadoEm), formatBRL(p.valorTaxa)];
           })
         };
 
@@ -2008,7 +2154,7 @@
                 <th class="py-3.5 px-4">Código Pedido</th>
                 <th class="py-3.5 px-4">Loja</th>
                 <th class="py-3.5 px-4">Motoboy</th>
-                <th class="py-3.5 px-4">Bairro</th>
+                <th class="py-3.5 px-4">Status / Motivo</th>
                 <th class="py-3.5 px-4">Data / Hora</th>
                 <th class="py-3.5 px-4">Valor Taxa</th>
               </tr>
@@ -2019,16 +2165,21 @@
                 : orders.map(p => {
                   const loja = db.lojas.find(l => l.id === p.lojaId)?.nome || '—';
                   const motoboy = db.motoboys.find(m => m.id === p.motoboyId)?.nome || '—';
-                  const bairro = db.bairros.find(b => b.id === p.bairroId)?.nome || '—';
+                  const norm = getNormalizedStatus(p.status);
+                  const badge = norm === 'ENTREGUE'
+                    ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">Pedido Entregue</span>'
+                    : norm === 'CANCELADO'
+                      ? `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-700">Cancelado</span>${p.motivoCancelamento ? `<div class="text-[11px] text-red-600 mt-1">Motivo: ${p.motivoCancelamento}</div>` : ''}`
+                      : '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700">Em Rota</span>';
                   return `
                     <tr class="hover:bg-slate-50">
                       <td class="py-3.5 px-4 font-bold text-slate-900">#${p.numeroPedido}</td>
                       <td class="py-3.5 px-4 font-mono text-xs text-slate-700">${p.codigoPedido}</td>
                       <td class="py-3.5 px-4 text-slate-800">${loja}</td>
                       <td class="py-3.5 px-4 text-slate-800">${motoboy}</td>
-                      <td class="py-3.5 px-4 text-slate-600">${bairro}</td>
+                      <td class="py-3.5 px-4">${badge}</td>
                       <td class="py-3.5 px-4 text-xs text-slate-500">${formatDateTime(p.despachadoEm)}</td>
-                      <td class="py-3.5 px-4 font-bold text-emerald-700">${formatBRL(p.valorTaxa)}</td>
+                      <td class="py-3.5 px-4 font-bold ${norm === 'CANCELADO' ? 'text-slate-400 line-through' : 'text-emerald-700'}">${formatBRL(p.valorTaxa)}</td>
                     </tr>
                   `;
                 }).join('')}
@@ -2055,7 +2206,7 @@
         doc.setTextColor(255, 255, 255);
         doc.setFontSize(16);
         doc.setFont('helvetica', 'bold');
-        doc.text('JC Emp Gestor v1.2 — ' + lastReportExportData.title, 14, 12);
+        doc.text('JC Emp Gestor v1.3 — ' + lastReportExportData.title, 14, 12);
 
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
@@ -2070,7 +2221,7 @@
           alternateRowStyles: { fillColor: [248, 250, 252] }
         });
 
-        const fileName = `relatorio-jc-emp-gestor-v1.2-${new Date().toISOString().slice(0, 10)}.pdf`;
+        const fileName = `relatorio-jc-emp-gestor-v1.3-${new Date().toISOString().slice(0, 10)}.pdf`;
         doc.save(fileName);
         showToast(`PDF "${fileName}" gerado e baixado com sucesso!`);
       } catch (err) {
