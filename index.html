@@ -1,0 +1,2093 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JC Emp Gestor v1.2 — Gestão de Despacho e Entregas</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- jsPDF + AutoTable via CDN para geração real de relatórios em PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#fff7ed',
+              100: '#ffedd5',
+              200: '#fed7aa',
+              500: '#f97316',
+              600: '#ea580c',
+              700: '#c2410c',
+              900: '#7c2d12',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    /* Animações suaves para transições e notificações */
+    @keyframes slideInRight {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .toast-enter {
+      animation: slideInRight 0.25s ease-out forwards;
+    }
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased selection:bg-brand-500 selection:text-white">
+
+  <!-- Container Global de Notificações (Toasts) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- =====================================================================
+       TELA 1: LOGIN
+  ====================================================================== -->
+  <section id="screen-login" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200/60">
+      <!-- Cabeçalho com Logo -->
+      <div class="bg-slate-900 px-8 pt-8 pb-7 text-center relative overflow-hidden">
+        <div class="absolute -top-12 -right-12 w-36 h-36 bg-brand-500/20 rounded-full blur-2xl"></div>
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-brand-600 text-white shadow-lg shadow-brand-600/30 mb-4">
+          <i data-lucide="bike" class="w-9 h-9"></i>
+        </div>
+        <div class="flex items-center justify-center gap-2">
+          <h1 class="text-2xl font-extrabold text-white tracking-tight">JC Emp Gestor</h1>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.2</span>
+        </div>
+        <p class="text-slate-400 text-sm mt-1">Central de Despacho e Controle de Entregas</p>
+      </div>
+
+      <!-- Formulário de Login -->
+      <div class="p-8">
+        <div id="login-error" class="hidden mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
+          <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+          <span id="login-error-text">Credenciais inválidas.</span>
+        </div>
+
+        <form id="form-login" class="space-y-4">
+          <div>
+            <label for="login-email" class="block text-sm font-semibold text-slate-700 mb-1.5">E-mail ou Código de Acesso</label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                <i data-lucide="user" class="w-4 h-4"></i>
+              </span>
+              <input
+                type="text"
+                id="login-email"
+                required
+                placeholder="ex: admin@jcgestor.com"
+                class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="login-senha" class="block text-sm font-semibold text-slate-700 mb-1.5">Senha</label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                <i data-lucide="lock" class="w-4 h-4"></i>
+              </span>
+              <input
+                type="password"
+                id="login-senha"
+                required
+                placeholder="••••••••"
+                class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="w-full py-3.5 px-4 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-brand-600/20 transition flex items-center justify-center gap-2"
+          >
+            <span>Entrar no Sistema</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       APLICAÇÃO PRINCIPAL (TELAS 2, 3, 4 E 5)
+  ====================================================================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Topbar Mobile -->
+    <header class="lg:hidden bg-slate-900 text-white px-4 py-3 flex items-center justify-between sticky top-0 z-30 shadow-md">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center">
+          <i data-lucide="bike" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-bold text-base leading-tight">JC Emp Gestor</span>
+            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.2</span>
+          </div>
+          <span class="text-[11px] text-slate-400 block" id="mobile-user-role">Administrador</span>
+        </div>
+      </div>
+      <button id="btn-mobile-menu" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200">
+        <i data-lucide="menu" class="w-6 h-6"></i>
+      </button>
+    </header>
+
+    <!-- Backdrop Mobile Sidebar -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/60 z-30 hidden lg:hidden" onclick="toggleMobileSidebar(false)"></div>
+
+    <!-- Barra Lateral Esquerda (Botões de Ação Principais) -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-72 bg-slate-900 text-slate-200 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0">
+      <div>
+        <!-- Logo Sidebar -->
+        <div class="p-6 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-brand-600 flex items-center justify-center shadow-lg shadow-brand-600/20">
+              <i data-lucide="bike" class="w-6 h-6 text-white"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="font-extrabold text-white text-base tracking-tight leading-none">JC Emp Gestor</h2>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.2</span>
+              </div>
+              <span class="text-xs text-slate-400 mt-1 block">Despacho & Logística</span>
+            </div>
+          </div>
+          <button class="lg:hidden p-2 text-slate-400 hover:text-white" onclick="toggleMobileSidebar(false)">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Perfil Logado -->
+        <div class="px-6 py-4 bg-slate-800/50 border-b border-slate-800">
+          <p class="text-xs text-slate-400 uppercase tracking-wider font-semibold">Operador Conectado</p>
+          <p id="sidebar-user-name" class="text-sm font-bold text-white truncate mt-0.5">Carlos Mendes</p>
+          <span id="sidebar-user-badge" class="inline-flex items-center gap-1 mt-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-500/20 text-brand-400">
+            Administrador
+          </span>
+        </div>
+
+        <!-- Menu de Navegação (Botões de Ação) -->
+        <nav class="p-4 space-y-2">
+          <button
+            onclick="navigateTo('dashboard')"
+            data-nav="dashboard"
+            class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition text-left"
+          >
+            <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+            <span>Dashboard</span>
+          </button>
+
+          <button
+            onclick="navigateTo('despacho')"
+            data-nav="despacho"
+            class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition text-left"
+          >
+            <i data-lucide="send" class="w-5 h-5"></i>
+            <span>Despacho de Pedidos</span>
+          </button>
+
+          <button
+            onclick="navigateTo('cadastros')"
+            data-nav="cadastros"
+            class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition text-left"
+          >
+            <i data-lucide="folder-plus" class="w-5 h-5"></i>
+            <span>Cadastros</span>
+          </button>
+
+          <button
+            onclick="navigateTo('relatorios')"
+            data-nav="relatorios"
+            class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition text-left"
+          >
+            <i data-lucide="file-bar-chart-2" class="w-5 h-5"></i>
+            <span>Relatórios & PDF</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Rodapé Sidebar: Reset Demo & Sair -->
+      <div class="p-4 border-t border-slate-800 space-y-2">
+        <button
+          onclick="resetDemoData()"
+          class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition"
+          title="Restaura os dados iniciais de demonstração"
+        >
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          <span>Restaurar Dados Demo</span>
+        </button>
+
+        <button
+          onclick="logout()"
+          class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-red-400 hover:text-white hover:bg-red-600/90 transition"
+        >
+          <i data-lucide="log-out" class="w-5 h-5"></i>
+          <span>Sair do Sistema</span>
+        </button>
+
+        <div class="pt-1 text-center">
+          <span class="text-[11px] text-slate-500 font-medium">JC Emp Gestor • Versão 1.2</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Área Principal de Conteúdo -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+
+      <!-- =================================================================
+           TELA 2: DASHBOARD + BOTÕES DE AÇÃO
+      ================================================================== -->
+      <section id="view-dashboard" class="space-y-6">
+        <!-- Cabeçalho + Botões de Acesso Rápido -->
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Dashboard Operacional</h1>
+            <p class="text-sm text-slate-500 mt-0.5">Visão geral das entregas, desempenho da semana e ações rápidas.</p>
+          </div>
+          <div class="flex flex-wrap gap-2.5">
+            <button
+              onclick="navigateTo('despacho')"
+              class="px-4 py-3 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center gap-2"
+            >
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span>Novo Despacho</span>
+            </button>
+            <button
+              onclick="openCadastroTab('motoboys')"
+              class="px-4 py-3 bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center gap-2"
+            >
+              <i data-lucide="bike" class="w-4 h-4"></i>
+              <span>Cadastrar Motoboy</span>
+            </button>
+            <button
+              onclick="navigateTo('relatorios')"
+              class="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold rounded-xl transition flex items-center gap-2"
+            >
+              <i data-lucide="file-text" class="w-4 h-4"></i>
+              <span>Ver Relatórios</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Cards de KPIs -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-4">
+            <div class="w-12 h-12 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+              <i data-lucide="package-check" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pedidos Hoje</p>
+              <p id="kpi-pedidos-hoje" class="text-2xl font-extrabold text-slate-900 mt-0.5">0</p>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-4">
+            <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <i data-lucide="calendar-days" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total na Semana</p>
+              <p id="kpi-pedidos-semana" class="text-2xl font-extrabold text-slate-900 mt-0.5">0</p>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-4">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <i data-lucide="wallet" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Taxas da Semana</p>
+              <p id="kpi-faturamento-semana" class="text-2xl font-extrabold text-emerald-700 mt-0.5">R$ 0,00</p>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-4">
+            <div class="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+              <i data-lucide="bike" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Motoboys Ativos</p>
+              <p id="kpi-motoboys-ativos" class="text-2xl font-extrabold text-slate-900 mt-0.5">0</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gráficos: Corridas na Semana + Ranking de Motoboys -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Gráfico de Barras Semanal -->
+          <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-6">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Volume de Corridas (Últimos 7 Dias)</h2>
+                <p class="text-xs text-slate-500">Distribuição diária de pedidos despachados</p>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-xs font-semibold">Resumo Semanal</span>
+            </div>
+            <div id="chart-semanal" class="h-52 flex items-end justify-between gap-2 sm:gap-4 pt-6 px-2 border-b border-slate-100">
+              <!-- Barras geradas via JS -->
+            </div>
+          </div>
+
+          <!-- Ranking de Motoboys -->
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+            <div class="mb-4">
+              <h2 class="text-base font-bold text-slate-900">Ranking de Motoboys</h2>
+              <p class="text-xs text-slate-500">Top entregadores por corridas na semana</p>
+            </div>
+            <div id="ranking-motoboys" class="space-y-4">
+              <!-- Ranking gerado via JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabela de Resumo Semanal -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <div class="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Resumo Semanal — Últimos Pedidos Despachados</h2>
+              <p class="text-xs text-slate-500">Acompanhamento recente das entregas lançadas no sistema</p>
+            </div>
+            <button onclick="navigateTo('despacho')" class="text-xs font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1">
+              <span>Ver todos os despachos</span>
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200/80">
+                  <th class="py-3.5 px-4 font-semibold">Nº Pedido</th>
+                  <th class="py-3.5 px-4 font-semibold">Código</th>
+                  <th class="py-3.5 px-4 font-semibold">Loja</th>
+                  <th class="py-3.5 px-4 font-semibold">Cliente / Telefone</th>
+                  <th class="py-3.5 px-4 font-semibold">Motoboy</th>
+                  <th class="py-3.5 px-4 font-semibold">Taxa</th>
+                  <th class="py-3.5 px-4 font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody id="dashboard-recent-table" class="divide-y divide-slate-100 text-sm">
+                <!-- Preenchido via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           TELA 3: DESPACHO DE PEDIDOS
+      ================================================================== -->
+      <section id="view-despacho" class="hidden space-y-6">
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-5 mb-6 border-b border-slate-100">
+            <div>
+              <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Despacho de Pedidos</h1>
+              <p class="text-sm text-slate-500 mt-0.5">Lance os dados do pedido e vincule o motoboy para saída imediata.</p>
+            </div>
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+              <i data-lucide="shield-alert" class="w-4 h-4 text-amber-600 shrink-0"></i>
+              <span>Bloqueio automático para Nº de Pedido duplicado ativo</span>
+            </div>
+          </div>
+
+          <!-- Alerta Crítico de Duplicidade (Regra de Ouro) -->
+          <div id="despacho-duplicate-alert" class="hidden mb-6 p-4 rounded-xl bg-red-50 border-2 border-red-500 text-red-800 flex items-start gap-3">
+            <i data-lucide="octagon-alert" class="w-6 h-6 text-red-600 shrink-0 mt-0.5"></i>
+            <div>
+              <h3 class="font-bold text-sm text-red-900">Despacho Bloqueado — Número de Pedido Duplicado!</h3>
+              <p id="despacho-duplicate-msg" class="text-sm mt-0.5">Erro: O Número de Pedido já foi lançado no sistema!</p>
+            </div>
+          </div>
+
+          <!-- Formulário de Despacho -->
+          <form id="form-despacho" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <!-- Número do Pedido -->
+            <div>
+              <label for="desp-numero" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                Número do Pedido <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="desp-numero"
+                required
+                placeholder="Ex: 1054"
+                class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
+              />
+              <p id="desp-numero-hint" class="text-xs mt-1 text-slate-500">Deve ser único no sistema.</p>
+            </div>
+
+            <!-- Código do Pedido -->
+            <div>
+              <label for="desp-codigo" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                Código do Pedido <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="desp-codigo"
+                required
+                placeholder="Ex: COD-8842"
+                class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
+              />
+            </div>
+
+            <!-- Loja Cadastrada -->
+            <div>
+              <label for="desp-loja" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                Loja Cadastrada <span class="text-red-500">*</span>
+              </label>
+              <select
+                id="desp-loja"
+                required
+                class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
+              ></select>
+            </div>
+
+            <!-- Nome do Cliente -->
+            <div>
+              <label for="desp-cliente" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                Nome do Cliente <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="desp-cliente"
+                required
+                placeholder="Nome completo do cliente"
+                class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
+              />
+            </div>
+
+            <!-- Telefone do Cliente -->
+            <div>
+              <label for="desp-telefone" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                Telefone do Cliente <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="tel"
+                id="desp-telefone"
+                required
+                placeholder="(81) 99999-9999"
+                maxlength="15"
+                class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
+              />
+            </div>
+
+            <!-- Bairro / Taxa de Entrega -->
+            <div>
+              <label for="desp-bairro" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                Bairro / Taxa de Entrega <span class="text-red-500">*</span>
+              </label>
+              <div class="flex gap-2">
+                <select
+                  id="desp-bairro"
+                  required
+                  class="flex-1 px-4 py-3 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
+                ></select>
+                <div class="px-3.5 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-sm flex items-center shrink-0" id="desp-taxa-preview">
+                  R$ 0,00
+                </div>
+              </div>
+            </div>
+
+            <!-- Motoboy -->
+            <div class="md:col-span-2 lg:col-span-2">
+              <label for="desp-motoboy" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                Motoboy para Entrega <span class="text-red-500">*</span>
+              </label>
+              <select
+                id="desp-motoboy"
+                required
+                class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
+              ></select>
+            </div>
+
+            <!-- Botão Despachar -->
+            <div class="flex items-end">
+              <button
+                type="submit"
+                id="btn-submit-despacho"
+                class="w-full py-3.5 px-6 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold text-base rounded-xl shadow-lg shadow-brand-600/25 transition flex items-center justify-center gap-2.5"
+              >
+                <i data-lucide="send" class="w-5 h-5"></i>
+                <span>Despachar Pedido</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Lista de Pedidos Já Despachados -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <div class="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Pedidos Despachados</h2>
+              <p class="text-xs text-slate-500">Controle de entregas em rota e finalizadas</p>
+            </div>
+            <div class="relative w-full sm:w-72">
+              <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                <i data-lucide="search" class="w-4 h-4"></i>
+              </span>
+              <input
+                type="text"
+                id="search-pedidos"
+                placeholder="Buscar nº pedido, código, cliente..."
+                class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200/80">
+                  <th class="py-3.5 px-4 font-semibold">Nº Pedido</th>
+                  <th class="py-3.5 px-4 font-semibold">Código</th>
+                  <th class="py-3.5 px-4 font-semibold">Loja</th>
+                  <th class="py-3.5 px-4 font-semibold">Cliente / Telefone</th>
+                  <th class="py-3.5 px-4 font-semibold">Bairro / Taxa</th>
+                  <th class="py-3.5 px-4 font-semibold">Motoboy</th>
+                  <th class="py-3.5 px-4 font-semibold">Data/Hora</th>
+                  <th class="py-3.5 px-4 font-semibold">Status</th>
+                  <th class="py-3.5 px-4 font-semibold text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="despacho-table-body" class="divide-y divide-slate-100 text-sm">
+                <!-- Preenchido via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           TELA 4: CADASTROS (5 ABAS)
+      ================================================================== -->
+      <section id="view-cadastros" class="hidden space-y-6">
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+          <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Central de Cadastros</h1>
+          <p class="text-sm text-slate-500 mt-0.5">Gerencie motoboys, empresas, lojas, gestores/administradores e taxas por bairro.</p>
+
+          <!-- Abas de Navegação -->
+          <div class="flex flex-wrap gap-2 mt-6 pt-4 border-t border-slate-100">
+            <button onclick="switchCadastroTab('motoboys')" data-cad-tab="motoboys" class="cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2">
+              <i data-lucide="bike" class="w-4 h-4"></i> Motoboys
+            </button>
+            <button onclick="switchCadastroTab('empresas')" data-cad-tab="empresas" class="cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2">
+              <i data-lucide="building-2" class="w-4 h-4"></i> Empresas
+            </button>
+            <button onclick="switchCadastroTab('lojas')" data-cad-tab="lojas" class="cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2">
+              <i data-lucide="store" class="w-4 h-4"></i> Lojas
+            </button>
+            <button onclick="switchCadastroTab('usuarios')" data-cad-tab="usuarios" class="cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2">
+              <i data-lucide="shield" class="w-4 h-4"></i> Gestor e Admin
+            </button>
+            <button onclick="switchCadastroTab('bairros')" data-cad-tab="bairros" class="cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2">
+              <i data-lucide="map-pin" class="w-4 h-4"></i> Bairros e Taxas
+            </button>
+          </div>
+        </div>
+
+        <!-- ABA 1: MOTOBOYS -->
+        <div id="tab-motoboys" class="cad-tab-content grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 h-fit">
+            <h2 class="text-lg font-bold text-slate-900 mb-4">Novo Motoboy</h2>
+            <form id="form-cad-motoboy" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Nome Completo *</label>
+                <input type="text" id="mot-nome" required placeholder="Ex: João da Silva" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Telefone / WhatsApp *</label>
+                <input type="tel" id="mot-telefone" required placeholder="(81) 98888-7777" maxlength="15" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Placa da Moto *</label>
+                  <input type="text" id="mot-placa" required placeholder="ABC-1D23" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Valor Fixo/Corrida (R$)</label>
+                  <input type="number" step="0.01" min="0" id="mot-valor" placeholder="Opcional" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                </div>
+              </div>
+              <p class="text-[11px] text-slate-500">* Se o valor fixo ficar em branco, o relatório usará a taxa do bairro da entrega.</p>
+              <button type="submit" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm transition">
+                Cadastrar Motoboy
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <div class="p-5 border-b border-slate-100">
+              <h2 class="text-lg font-bold text-slate-900">Motoboys Cadastrados</h2>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                    <th class="py-3 px-4">Motoboy</th>
+                    <th class="py-3 px-4">Telefone</th>
+                    <th class="py-3 px-4">Placa</th>
+                    <th class="py-3 px-4">Repasse</th>
+                    <th class="py-3 px-4">Status</th>
+                    <th class="py-3 px-4 text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="list-motoboys" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABA 2: EMPRESAS -->
+        <div id="tab-empresas" class="cad-tab-content hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 h-fit">
+            <h2 class="text-lg font-bold text-slate-900 mb-4">Nova Empresa</h2>
+            <form id="form-cad-empresa" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Razão Social / Nome *</label>
+                <input type="text" id="emp-nome" required placeholder="Ex: Grupo Sabor Express Ltda" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">CNPJ *</label>
+                <input type="text" id="emp-cnpj" required placeholder="00.000.000/0001-00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <button type="submit" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm transition">
+                Cadastrar Empresa
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <div class="p-5 border-b border-slate-100">
+              <h2 class="text-lg font-bold text-slate-900">Empresas Parceiras</h2>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                    <th class="py-3 px-4">Empresa</th>
+                    <th class="py-3 px-4">CNPJ</th>
+                    <th class="py-3 px-4">Lojas Vinculadas</th>
+                    <th class="py-3 px-4 text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="list-empresas" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABA 3: LOJAS -->
+        <div id="tab-lojas" class="cad-tab-content hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 h-fit">
+            <h2 class="text-lg font-bold text-slate-900 mb-4">Nova Loja</h2>
+            <form id="form-cad-loja" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Nome da Loja *</label>
+                <input type="text" id="loj-nome" required placeholder="Ex: Burger Prime - Boa Viagem" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Empresa Vinculada *</label>
+                <select id="loj-empresa" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Telefone da Loja *</label>
+                <input type="tel" id="loj-telefone" required placeholder="(81) 3333-4444" maxlength="15" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <button type="submit" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm transition">
+                Cadastrar Loja
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <div class="p-5 border-b border-slate-100">
+              <h2 class="text-lg font-bold text-slate-900">Lojas Cadastradas</h2>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                    <th class="py-3 px-4">Loja</th>
+                    <th class="py-3 px-4">Empresa</th>
+                    <th class="py-3 px-4">Telefone</th>
+                    <th class="py-3 px-4 text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="list-lojas" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABA 4: GESTOR E ADMINISTRADOR -->
+        <div id="tab-usuarios" class="cad-tab-content hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 h-fit">
+            <h2 class="text-lg font-bold text-slate-900 mb-4">Novo Gestor / Administrador</h2>
+            <form id="form-cad-usuario" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Nome *</label>
+                <input type="text" id="usr-nome" required placeholder="Nome do operador" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">E-mail ou Código de Login *</label>
+                <input type="text" id="usr-email" required placeholder="gestor2@jcgestor.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Senha *</label>
+                <input type="password" id="usr-senha" required placeholder="Mínimo 4 caracteres" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Perfil de Acesso *</label>
+                <select id="usr-role" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                  <option value="GESTOR">Gestor Operacional</option>
+                  <option value="ADMIN">Administrador Geral</option>
+                </select>
+              </div>
+              <button type="submit" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm transition">
+                Cadastrar Usuário
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <div class="p-5 border-b border-slate-100">
+              <h2 class="text-lg font-bold text-slate-900">Gestores e Administradores</h2>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                    <th class="py-3 px-4">Nome</th>
+                    <th class="py-3 px-4">E-mail / Login</th>
+                    <th class="py-3 px-4">Perfil</th>
+                    <th class="py-3 px-4 text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="list-usuarios" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABA 5: BAIRROS E TAXAS -->
+        <div id="tab-bairros" class="cad-tab-content hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 h-fit">
+            <h2 class="text-lg font-bold text-slate-900 mb-4">Novo Bairro e Taxa</h2>
+            <form id="form-cad-bairro" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Nome do Bairro *</label>
+                <input type="text" id="bai-nome" required placeholder="Ex: Piedade" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Valor da Taxa de Entrega (R$) *</label>
+                <input type="number" step="0.01" min="0" id="bai-taxa" required placeholder="10.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <button type="submit" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm transition">
+                Cadastrar Bairro e Taxa
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <div class="p-5 border-b border-slate-100">
+              <h2 class="text-lg font-bold text-slate-900">Tabela de Bairros e Taxas</h2>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                    <th class="py-3 px-4">Bairro</th>
+                    <th class="py-3 px-4">Taxa de Entrega</th>
+                    <th class="py-3 px-4 text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="list-bairros" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           TELA 5: RELATÓRIOS + EXPORTAÇÃO EM PDF
+      ================================================================== -->
+      <section id="view-relatorios" class="hidden space-y-6">
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-slate-100">
+            <div>
+              <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Relatórios Gerenciais</h1>
+              <p class="text-sm text-slate-500 mt-0.5">Fechamento por motoboy, empresa, período semanal/mensal e exportação em PDF.</p>
+            </div>
+            <button
+              onclick="exportReportPDF()"
+              class="px-5 py-3 bg-red-600 hover:bg-red-700 active:scale-[0.99] text-white font-bold text-sm rounded-xl shadow-md shadow-red-600/20 transition flex items-center justify-center gap-2 shrink-0"
+            >
+              <i data-lucide="file-down" class="w-5 h-5"></i>
+              <span>Gerar / Baixar PDF</span>
+            </button>
+          </div>
+
+          <!-- Barra de Filtros -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mt-5 items-end">
+            <div class="lg:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Tipo de Relatório</label>
+              <select id="rel-tipo" onchange="renderReport()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                <option value="motoboy">Por Motoboy (Corridas, Valores e Códigos)</option>
+                <option value="empresa">Por Empresa / Loja (Totais e Códigos)</option>
+                <option value="periodo">Consolidado Semanal / Mensal (Detalhado)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Data Início</label>
+              <input type="date" id="rel-inicio" onchange="renderReport()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Data Fim</label>
+              <input type="date" id="rel-fim" onchange="renderReport()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+
+            <div class="flex gap-2">
+              <button type="button" onclick="setReportPreset('semanal')" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                Semanal
+              </button>
+              <button type="button" onclick="setReportPreset('mensal')" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                Mensal
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resumo Numérico do Relatório Filtrado -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80">
+            <p class="text-xs font-semibold text-slate-500 uppercase">Total de Corridas no Período</p>
+            <p id="rel-kpi-corridas" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80">
+            <p class="text-xs font-semibold text-slate-500 uppercase">Valor Total em Taxas</p>
+            <p id="rel-kpi-valor" class="text-2xl font-extrabold text-emerald-700 mt-1">R$ 0,00</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80">
+            <p class="text-xs font-semibold text-slate-500 uppercase">Ticket Médio por Entrega</p>
+            <p id="rel-kpi-ticket" class="text-2xl font-extrabold text-brand-600 mt-1">R$ 0,00</p>
+          </div>
+        </div>
+
+        <!-- Área de Visualização da Tabela de Relatório -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+            <h2 id="rel-table-title" class="text-base font-bold text-slate-900">Resultado do Relatório</h2>
+            <span id="rel-period-badge" class="text-xs font-medium text-slate-500"></span>
+          </div>
+          <div id="rel-table-container" class="overflow-x-auto">
+            <!-- Tabela dinâmica gerada via JS -->
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- =====================================================================
+       SCRIPT COMPLETO DA APLICAÇÃO
+  ====================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. ESTADO E DADOS INICIAIS (SEED)
+    // =========================================================================
+    const STORAGE_KEY = 'mototrack_db_v1';
+    const SESSION_KEY = 'mototrack_session_v1';
+
+    // Utilitário para gerar datas relativas aos últimos dias (mantém dashboard sempre populado)
+    function getRelativeDateISO(daysAgo, hour = 12, minute = 30) {
+      const d = new Date();
+      d.setDate(d.getDate() - daysAgo);
+      d.setHours(hour, minute, 0, 0);
+      return d.toISOString();
+    }
+
+    const DEFAULT_DB = {
+      usuarios: [
+        { id: 'usr-master', nome: 'Rogério (Master)', email: 'rogerionegocios682@gmail.com', senha: '@eRro404', role: 'ADMIN', ativo: true },
+        { id: 'usr-jcemp', nome: 'JC Emp', email: 'jcemp@gmail.com', senha: 'jc2027', role: 'GESTOR', ativo: true }
+      ],
+      empresas: [
+        { id: 'emp-1', nome: 'Grupo Sabor Nordestino Ltda', cnpj: '12.345.678/0001-90' },
+        { id: 'emp-2', nome: 'Rede Farma & Saúde S.A.', cnpj: '98.765.432/0001-10' }
+      ],
+      lojas: [
+        { id: 'loj-1', nome: 'Burger Prime - Boa Viagem', empresaId: 'emp-1', telefone: '(81) 3325-1010' },
+        { id: 'loj-2', nome: 'Pizzaria Forno Nobre - Piedade', empresaId: 'emp-1', telefone: '(81) 3468-2020' },
+        { id: 'loj-3', nome: 'Drogaria Vida - Candeias', empresaId: 'emp-2', telefone: '(81) 3361-3030' }
+      ],
+      motoboys: [
+        { id: 'mot-1', nome: 'Rafael Souza', telefone: '(81) 99123-4567', placa: 'PEX-4A12', valorCorrida: null, ativo: true },
+        { id: 'mot-2', nome: 'Diego Nascimento', telefone: '(81) 99876-5432', placa: 'QYZ-8B90', valorCorrida: 9.00, ativo: true },
+        { id: 'mot-3', nome: 'Lucas Ferreira', telefone: '(81) 98765-1122', placa: 'RKL-2C55', valorCorrida: null, ativo: true }
+      ],
+      bairros: [
+        { id: 'bai-1', nome: 'Piedade', taxa: 8.00 },
+        { id: 'bai-2', nome: 'Candeias', taxa: 10.00 },
+        { id: 'bai-3', nome: 'Boa Viagem', taxa: 12.00 },
+        { id: 'bai-4', nome: 'Barra de Jangada', taxa: 14.00 },
+        { id: 'bai-5', nome: 'Prazeres', taxa: 9.00 }
+      ],
+      pedidos: [
+        {
+          id: 'ped-1',
+          numeroPedido: '1001',
+          codigoPedido: 'COD-9101',
+          clienteNome: 'Mariana Alves',
+          clienteTelefone: '(81) 99211-3344',
+          lojaId: 'loj-1',
+          bairroId: 'bai-3',
+          valorTaxa: 12.00,
+          motoboyId: 'mot-1',
+          status: 'ENTREGUE',
+          despachadoEm: getRelativeDateISO(0, 11, 20)
+        },
+        {
+          id: 'ped-2',
+          numeroPedido: '1002',
+          codigoPedido: 'COD-9102',
+          clienteNome: 'Roberto Silva',
+          clienteTelefone: '(81) 99455-6677',
+          lojaId: 'loj-2',
+          bairroId: 'bai-1',
+          valorTaxa: 8.00,
+          motoboyId: 'mot-2',
+          status: 'DESPACHADO',
+          despachadoEm: getRelativeDateISO(0, 14, 45)
+        },
+        {
+          id: 'ped-3',
+          numeroPedido: '1003',
+          codigoPedido: 'COD-9103',
+          clienteNome: 'Camila Torres',
+          clienteTelefone: '(81) 98822-9900',
+          lojaId: 'loj-3',
+          bairroId: 'bai-2',
+          valorTaxa: 10.00,
+          motoboyId: 'mot-1',
+          status: 'ENTREGUE',
+          despachadoEm: getRelativeDateISO(1, 19, 10)
+        },
+        {
+          id: 'ped-4',
+          numeroPedido: '1004',
+          codigoPedido: 'COD-9104',
+          clienteNome: 'André Costa',
+          clienteTelefone: '(81) 99633-1212',
+          lojaId: 'loj-1',
+          bairroId: 'bai-4',
+          valorTaxa: 14.00,
+          motoboyId: 'mot-3',
+          status: 'ENTREGUE',
+          despachadoEm: getRelativeDateISO(2, 20, 5)
+        },
+        {
+          id: 'ped-5',
+          numeroPedido: '1005',
+          codigoPedido: 'COD-9105',
+          clienteNome: 'Patrícia Gomes',
+          clienteTelefone: '(81) 99100-5544',
+          lojaId: 'loj-2',
+          bairroId: 'bai-5',
+          valorTaxa: 9.00,
+          motoboyId: 'mot-2',
+          status: 'ENTREGUE',
+          despachadoEm: getRelativeDateISO(3, 18, 40)
+        }
+      ]
+    };
+
+    let db = loadDB();
+    let currentUser = loadSession();
+    let currentView = 'dashboard';
+    let currentCadastroTab = 'motoboys';
+
+    function ensureDefaultUsers(database) {
+      if (!Array.isArray(database.usuarios)) {
+        database.usuarios = [];
+      }
+      const requiredUsers = [
+        { id: 'usr-master', nome: 'Rogério (Master)', email: 'rogerionegocios682@gmail.com', senha: '@eRro404', role: 'ADMIN', ativo: true },
+        { id: 'usr-jcemp', nome: 'JC Emp', email: 'jcemp@gmail.com', senha: 'jc2027', role: 'GESTOR', ativo: true }
+      ];
+      let modified = false;
+      requiredUsers.forEach(reqUser => {
+        const existing = database.usuarios.find(u => u.email.toLowerCase() === reqUser.email.toLowerCase());
+        if (!existing) {
+          database.usuarios.unshift(reqUser);
+          modified = true;
+        } else {
+          existing.nome = reqUser.nome;
+          existing.senha = reqUser.senha;
+          existing.role = reqUser.role;
+          existing.ativo = true;
+          modified = true;
+        }
+      });
+      if (modified) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
+      }
+      return database;
+    }
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const initial = JSON.parse(JSON.stringify(DEFAULT_DB));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+          return initial;
+        }
+        return ensureDefaultUsers(JSON.parse(raw));
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_DB));
+      }
+    }
+
+    function saveDB() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    }
+
+    function loadSession() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveSession(user) {
+      currentUser = user;
+      if (user) {
+        localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+      } else {
+        localStorage.removeItem(SESSION_KEY);
+      }
+    }
+
+    // =========================================================================
+    // 2. UTILITÁRIOS DE FORMATAÇÃO E NOTIFICAÇÃO
+    // =========================================================================
+    function formatBRL(value) {
+      return Number(value || 0).toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL'
+      });
+    }
+
+    function formatDateTime(isoString) {
+      const d = new Date(isoString);
+      return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function formatDateOnly(isoString) {
+      return new Date(isoString).toLocaleDateString('pt-BR');
+    }
+
+    function maskPhone(input) {
+      let v = input.value.replace(/\D/g, '');
+      if (v.length > 11) v = v.slice(0, 11);
+      if (v.length > 10) {
+        v = v.replace(/^(\d{2})(\d{5})(\d{4}).*/, '($1) $2-$3');
+      } else if (v.length > 6) {
+        v = v.replace(/^(\d{2})(\d{4})(\d{0,4}).*/, '($1) $2-$3');
+      } else if (v.length > 2) {
+        v = v.replace(/^(\d{2})(\d{0,5}).*/, '($1) $2');
+      } else if (v.length > 0) {
+        v = v.replace(/^(\d*)/, '($1');
+      }
+      input.value = v;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = {
+        success: 'bg-slate-900 text-white border-l-4 border-emerald-500',
+        error: 'bg-red-600 text-white border-l-4 border-red-900',
+        warning: 'bg-amber-500 text-slate-950 border-l-4 border-amber-800'
+      };
+      const iconName = type === 'success' ? 'check-circle-2' : type === 'error' ? 'alert-octagon' : 'alert-triangle';
+
+      toast.className = `toast-enter pointer-events-auto p-4 rounded-xl shadow-xl flex items-center gap-3 text-sm font-medium ${styles[type] || styles.success}`;
+      toast.innerHTML = `
+        <i data-lucide="${iconName}" class="w-5 h-5 shrink-0"></i>
+        <span class="flex-1">${message}</span>
+      `;
+      container.appendChild(toast);
+      lucide.createIcons({ nodes: [toast] });
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(20px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // 3. AUTENTICAÇÃO (TELA 1) E NAVEGAÇÃO
+    // =========================================================================
+    document.getElementById('form-login').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const loginInput = document.getElementById('login-email').value.trim().toLowerCase();
+      const senhaInput = document.getElementById('login-senha').value;
+
+      const user = db.usuarios.find(
+        u => u.email.toLowerCase() === loginInput && u.senha === senhaInput && u.ativo !== false
+      );
+
+      if (!user) {
+        const errBox = document.getElementById('login-error');
+        document.getElementById('login-error-text').textContent = 'E-mail/código ou senha incorretos.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      document.getElementById('login-error').classList.add('hidden');
+      saveSession(user);
+      initAppAfterLogin();
+      showToast(`Bem-vindo(a), ${user.nome}!`);
+    });
+
+    function quickLogin(email, senha) {
+      document.getElementById('login-email').value = email;
+      document.getElementById('login-senha').value = senha;
+      document.getElementById('form-login').dispatchEvent(new Event('submit'));
+    }
+
+    function logout() {
+      saveSession(null);
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('screen-login').classList.remove('hidden');
+      document.getElementById('login-senha').value = '';
+    }
+
+    function initAppAfterLogin() {
+      document.getElementById('screen-login').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+
+      const roleLabel = currentUser.role === 'ADMIN' ? 'Administrador' : 'Gestor';
+      document.getElementById('sidebar-user-name').textContent = currentUser.nome;
+      document.getElementById('sidebar-user-badge').textContent = roleLabel;
+      document.getElementById('mobile-user-role').textContent = `${currentUser.nome} (${roleLabel})`;
+
+      setReportPreset('semanal');
+      navigateTo('dashboard');
+    }
+
+    function navigateTo(view) {
+      currentView = view;
+      toggleMobileSidebar(false);
+
+      // Esconde todas as telas
+      ['dashboard', 'despacho', 'cadastros', 'relatorios'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.add('hidden');
+      });
+      document.getElementById(`view-${view}`).classList.remove('hidden');
+
+      // Atualiza estado ativo dos botões laterais
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.getAttribute('data-nav') === view;
+        if (isActive) {
+          btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-bold transition text-left bg-brand-600 text-white shadow-md shadow-brand-600/20';
+        } else {
+          btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition text-left text-slate-300 hover:bg-slate-800 hover:text-white';
+        }
+      });
+
+      // Atualiza dados da tela aberta
+      if (view === 'dashboard') renderDashboard();
+      if (view === 'despacho') renderDespachoView();
+      if (view === 'cadastros') renderCadastrosView();
+      if (view === 'relatorios') renderReport();
+
+      lucide.createIcons();
+    }
+
+    function openCadastroTab(tabName) {
+      navigateTo('cadastros');
+      switchCadastroTab(tabName);
+    }
+
+    function toggleMobileSidebar(open) {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('btn-mobile-menu').addEventListener('click', () => toggleMobileSidebar(true));
+
+    function resetDemoData() {
+      db = JSON.parse(JSON.stringify(DEFAULT_DB));
+      saveDB();
+      navigateTo(currentView);
+      showToast('Dados de demonstração restaurados com sucesso!');
+    }
+
+    // =========================================================================
+    // 4. TELA 2: DASHBOARD & RESUMO SEMANAL
+    // =========================================================================
+    function renderDashboard() {
+      const now = new Date();
+      const todayStr = now.toDateString();
+      const sevenDaysAgo = new Date();
+      sevenDaysAgo.setDate(now.getDate() - 6);
+      sevenDaysAgo.setHours(0, 0, 0, 0);
+
+      const pedidosHoje = db.pedidos.filter(p => new Date(p.despachadoEm).toDateString() === todayStr);
+      const pedidosSemana = db.pedidos.filter(p => new Date(p.despachadoEm) >= sevenDaysAgo);
+      const faturamentoSemana = pedidosSemana.reduce((acc, p) => acc + Number(p.valorTaxa || 0), 0);
+      const motoboysAtivos = db.motoboys.filter(m => m.ativo).length;
+
+      document.getElementById('kpi-pedidos-hoje').textContent = pedidosHoje.length;
+      document.getElementById('kpi-pedidos-semana').textContent = pedidosSemana.length;
+      document.getElementById('kpi-faturamento-semana').textContent = formatBRL(faturamentoSemana);
+      document.getElementById('kpi-motoboys-ativos').textContent = motoboysAtivos;
+
+      // Gráfico de barras dos últimos 7 dias
+      const chartContainer = document.getElementById('chart-semanal');
+      const diasSemanaNomes = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+      const daysData = [];
+
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(now.getDate() - i);
+        const count = db.pedidos.filter(p => new Date(p.despachadoEm).toDateString() === d.toDateString()).length;
+        daysData.push({
+          label: `${diasSemanaNomes[d.getDay()]} ${String(d.getDate()).padStart(2, '0')}`,
+          count
+        });
+      }
+
+      const maxCount = Math.max(...daysData.map(d => d.count), 4);
+      chartContainer.innerHTML = daysData.map(item => {
+        const heightPct = Math.round((item.count / maxCount) * 100);
+        return `
+          <div class="flex-1 flex flex-col items-center h-full justify-end group">
+            <span class="text-xs font-bold text-slate-700 mb-1.5">${item.count}</span>
+            <div class="w-full max-w-[44px] bg-slate-100 rounded-t-xl h-36 flex items-end overflow-hidden">
+              <div
+                style="height: ${Math.max(heightPct, 6)}%"
+                class="w-full bg-brand-500 group-hover:bg-brand-600 rounded-t-xl transition-all duration-300"
+              ></div>
+            </div>
+            <span class="text-[11px] font-medium text-slate-500 mt-2 text-center">${item.label}</span>
+          </div>
+        `;
+      }).join('');
+
+      // Ranking de Motoboys na Semana
+      const rankingContainer = document.getElementById('ranking-motoboys');
+      const ranking = db.motoboys.map(m => {
+        const corridas = pedidosSemana.filter(p => p.motoboyId === m.id);
+        const total = corridas.reduce((acc, p) => acc + (m.valorCorrida ? Number(m.valorCorrida) : Number(p.valorTaxa)), 0);
+        return { ...m, qtd: corridas.length, total };
+      }).sort((a, b) => b.qtd - a.qtd);
+
+      const maxQtd = Math.max(...ranking.map(r => r.qtd), 1);
+      rankingContainer.innerHTML = ranking.length === 0
+        ? '<p class="text-sm text-slate-400">Nenhum motoboy cadastrado.</p>'
+        : ranking.map((m, idx) => `
+          <div>
+            <div class="flex items-center justify-between text-sm mb-1">
+              <div class="flex items-center gap-2 font-semibold text-slate-800">
+                <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-700 text-xs flex items-center justify-center font-bold">${idx + 1}</span>
+                <span>${m.nome}</span>
+              </div>
+              <span class="text-xs font-bold text-slate-600">${m.qtd} corridas (${formatBRL(m.total)})</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-brand-500 rounded-full" style="width: ${(m.qtd / maxQtd) * 100}%"></div>
+            </div>
+          </div>
+        `).join('');
+
+      // Tabela de Resumo Semanal (Últimos 6 pedidos)
+      const tbody = document.getElementById('dashboard-recent-table');
+      const recent = [...db.pedidos]
+        .sort((a, b) => new Date(b.despachadoEm) - new Date(a.despachadoEm))
+        .slice(0, 6);
+
+      tbody.innerHTML = recent.length === 0
+        ? '<tr><td colspan="7" class="py-8 text-center text-slate-400">Nenhum pedido despachado ainda.</td></tr>'
+        : recent.map(p => {
+          const loja = db.lojas.find(l => l.id === p.lojaId);
+          const motoboy = db.motoboys.find(m => m.id === p.motoboyId);
+          const statusBadge = p.status === 'ENTREGUE'
+            ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">Entregue</span>'
+            : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700">Em Rota</span>';
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="py-3.5 px-4 font-bold text-slate-900">#${p.numeroPedido}</td>
+              <td class="py-3.5 px-4 font-mono text-xs text-slate-600">${p.codigoPedido}</td>
+              <td class="py-3.5 px-4 text-slate-700 font-medium">${loja ? loja.nome : '—'}</td>
+              <td class="py-3.5 px-4">
+                <div class="font-medium text-slate-800">${p.clienteNome}</div>
+                <div class="text-xs text-slate-500">${p.clienteTelefone}</div>
+              </td>
+              <td class="py-3.5 px-4 text-slate-700">${motoboy ? motoboy.nome : '—'}</td>
+              <td class="py-3.5 px-4 font-semibold text-emerald-700">${formatBRL(p.valorTaxa)}</td>
+              <td class="py-3.5 px-4">${statusBadge}</td>
+            </tr>
+          `;
+        }).join('');
+    }
+
+    // =========================================================================
+    // 5. TELA 3: DESPACHO DE PEDIDOS (COM BLOQUEIO DE NÚMERO DUPLICADO)
+    // =========================================================================
+    function renderDespachoView() {
+      // Popula Lojas
+      const selectLoja = document.getElementById('desp-loja');
+      selectLoja.innerHTML = db.lojas.length
+        ? db.lojas.map(l => `<option value="${l.id}">${l.nome}</option>`).join('')
+        : '<option value="">Cadastre uma loja primeiro</option>';
+
+      // Popula Bairros
+      const selectBairro = document.getElementById('desp-bairro');
+      selectBairro.innerHTML = db.bairros.length
+        ? db.bairros.map(b => `<option value="${b.id}" data-taxa="${b.taxa}">${b.nome} (${formatBRL(b.taxa)})</option>`).join('')
+        : '<option value="">Cadastre um bairro primeiro</option>';
+      updateTaxaPreview();
+
+      // Popula Motoboys Ativos
+      const selectMotoboy = document.getElementById('desp-motoboy');
+      const ativos = db.motoboys.filter(m => m.ativo);
+      selectMotoboy.innerHTML = ativos.length
+        ? ativos.map(m => `<option value="${m.id}">${m.nome} (${m.placa})</option>`).join('')
+        : '<option value="">Nenhum motoboy ativo</option>';
+
+      renderPedidosTable();
+    }
+
+    function updateTaxaPreview() {
+      const selectBairro = document.getElementById('desp-bairro');
+      const bairro = db.bairros.find(b => b.id === selectBairro.value);
+      document.getElementById('desp-taxa-preview').textContent = formatBRL(bairro ? bairro.taxa : 0);
+    }
+
+    document.getElementById('desp-bairro').addEventListener('change', updateTaxaPreview);
+    document.getElementById('desp-telefone').addEventListener('input', function () {
+      maskPhone(this);
+    });
+
+    // Validação em tempo real do Número do Pedido (Regra de Ouro)
+    document.getElementById('desp-numero').addEventListener('input', function () {
+      const val = this.value.trim().toLowerCase();
+      const hint = document.getElementById('desp-numero-hint');
+      const alertBox = document.getElementById('despacho-duplicate-alert');
+
+      if (!val) {
+        this.classList.remove('border-red-500', 'bg-red-50/40', 'border-emerald-500');
+        hint.textContent = 'Deve ser único no sistema.';
+        hint.className = 'text-xs mt-1 text-slate-500';
+        alertBox.classList.add('hidden');
+        return;
+      }
+
+      const duplicado = db.pedidos.find(p => p.numeroPedido.trim().toLowerCase() === val);
+      if (duplicado) {
+        this.classList.add('border-red-500', 'bg-red-50/40');
+        this.classList.remove('border-emerald-500');
+        hint.textContent = `BLOQUEADO: O Pedido #${this.value.trim()} já existe!`;
+        hint.className = 'text-xs mt-1 font-bold text-red-600';
+        document.getElementById('despacho-duplicate-msg').textContent =
+          `Erro: O Número de Pedido #${this.value.trim()} já foi lançado no sistema (Código ${duplicado.codigoPedido})! Não é permitido despachar novamente.`;
+        alertBox.classList.remove('hidden');
+      } else {
+        this.classList.remove('border-red-500', 'bg-red-50/40');
+        this.classList.add('border-emerald-500');
+        hint.textContent = 'Número de pedido disponível.';
+        hint.className = 'text-xs mt-1 font-medium text-emerald-600';
+        alertBox.classList.add('hidden');
+      }
+    });
+
+    // Submissão do Despacho
+    document.getElementById('form-despacho').addEventListener('submit', function (e) {
+      e.preventDefault();
+
+      const numeroPedido = document.getElementById('desp-numero').value.trim();
+      const codigoPedido = document.getElementById('desp-codigo').value.trim().toUpperCase();
+      const lojaId = document.getElementById('desp-loja').value;
+      const clienteNome = document.getElementById('desp-cliente').value.trim();
+      const clienteTelefone = document.getElementById('desp-telefone').value.trim();
+      const bairroId = document.getElementById('desp-bairro').value;
+      const motoboyId = document.getElementById('desp-motoboy').value;
+
+      // Bloqueio rígido de duplicidade no envio
+      const existe = db.pedidos.find(
+        p => p.numeroPedido.trim().toLowerCase() === numeroPedido.toLowerCase()
+      );
+      if (existe) {
+        const msg = `Erro: O Número de Pedido #${numeroPedido} já foi lançado no sistema!`;
+        document.getElementById('despacho-duplicate-msg').textContent = msg;
+        document.getElementById('despacho-duplicate-alert').classList.remove('hidden');
+        showToast(msg, 'error');
+        document.getElementById('desp-numero').focus();
+        return;
+      }
+
+      if (!lojaId || !bairroId || !motoboyId) {
+        showToast('Verifique se há Loja, Bairro e Motoboy ativo cadastrados.', 'warning');
+        return;
+      }
+
+      const bairro = db.bairros.find(b => b.id === bairroId);
+
+      const novoPedido = {
+        id: 'ped-' + Date.now(),
+        numeroPedido,
+        codigoPedido,
+        clienteNome,
+        clienteTelefone,
+        lojaId,
+        bairroId,
+        valorTaxa: bairro ? Number(bairro.taxa) : 0,
+        motoboyId,
+        status: 'DESPACHADO',
+        despachadoEm: new Date().toISOString()
+      };
+
+      db.pedidos.unshift(novoPedido);
+      saveDB();
+
+      // Limpa formulário e feedback visual
+      this.reset();
+      document.getElementById('desp-numero').classList.remove('border-emerald-500', 'border-red-500', 'bg-red-50/40');
+      document.getElementById('desp-numero-hint').textContent = 'Deve ser único no sistema.';
+      document.getElementById('desp-numero-hint').className = 'text-xs mt-1 text-slate-500';
+      document.getElementById('despacho-duplicate-alert').classList.add('hidden');
+      updateTaxaPreview();
+
+      renderPedidosTable();
+      showToast(`Pedido #${numeroPedido} despachado com sucesso!`);
+    });
+
+    document.getElementById('search-pedidos').addEventListener('input', renderPedidosTable);
+
+    function renderPedidosTable() {
+      const term = document.getElementById('search-pedidos').value.trim().toLowerCase();
+      const tbody = document.getElementById('despacho-table-body');
+
+      const filtered = [...db.pedidos]
+        .sort((a, b) => new Date(b.despachadoEm) - new Date(a.despachadoEm))
+        .filter(p => {
+          if (!term) return true;
+          return (
+            p.numeroPedido.toLowerCase().includes(term) ||
+            p.codigoPedido.toLowerCase().includes(term) ||
+            p.clienteNome.toLowerCase().includes(term) ||
+            p.clienteTelefone.toLowerCase().includes(term)
+          );
+        });
+
+      tbody.innerHTML = filtered.length === 0
+        ? '<tr><td colspan="9" class="py-8 text-center text-slate-400">Nenhum pedido encontrado.</td></tr>'
+        : filtered.map(p => {
+          const loja = db.lojas.find(l => l.id === p.lojaId);
+          const motoboy = db.motoboys.find(m => m.id === p.motoboyId);
+          const bairro = db.bairros.find(b => b.id === p.bairroId);
+
+          const isEntregue = p.status === 'ENTREGUE';
+          const statusBadge = isEntregue
+            ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">Entregue</span>'
+            : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700">Despachado</span>';
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="py-3.5 px-4 font-bold text-slate-900">#${p.numeroPedido}</td>
+              <td class="py-3.5 px-4 font-mono text-xs text-slate-700">${p.codigoPedido}</td>
+              <td class="py-3.5 px-4 font-medium text-slate-800">${loja ? loja.nome : '—'}</td>
+              <td class="py-3.5 px-4">
+                <div class="font-medium text-slate-800">${p.clienteNome}</div>
+                <div class="text-xs text-slate-500">${p.clienteTelefone}</div>
+              </td>
+              <td class="py-3.5 px-4">
+                <div class="text-slate-700">${bairro ? bairro.nome : '—'}</div>
+                <div class="text-xs font-bold text-emerald-700">${formatBRL(p.valorTaxa)}</div>
+              </td>
+              <td class="py-3.5 px-4 font-medium text-slate-800">${motoboy ? motoboy.nome : '—'}</td>
+              <td class="py-3.5 px-4 text-xs text-slate-500">${formatDateTime(p.despachadoEm)}</td>
+              <td class="py-3.5 px-4">${statusBadge}</td>
+              <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
+                ${!isEntregue ? `
+                  <button onclick="markPedidoEntregue('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition" title="Confirmar Entrega">
+                    Concluir
+                  </button>
+                ` : ''}
+                <button onclick="deletePedido('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition" title="Estornar / Excluir">
+                  Excluir
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+    }
+
+    function markPedidoEntregue(id) {
+      const p = db.pedidos.find(item => item.id === id);
+      if (p) {
+        p.status = 'ENTREGUE';
+        saveDB();
+        renderPedidosTable();
+        showToast(`Pedido #${p.numeroPedido} marcado como Entregue!`);
+      }
+    }
+
+    function deletePedido(id) {
+      const idx = db.pedidos.findIndex(item => item.id === id);
+      if (idx !== -1) {
+        const num = db.pedidos[idx].numeroPedido;
+        db.pedidos.splice(idx, 1);
+        saveDB();
+        renderPedidosTable();
+        showToast(`Pedido #${num} removido do histórico.`, 'warning');
+      }
+    }
+
+    // =========================================================================
+    // 6. TELA 4: CENTRAL DE CADASTROS (5 ABAS)
+    // =========================================================================
+    function switchCadastroTab(tabName) {
+      currentCadastroTab = tabName;
+
+      document.querySelectorAll('.cad-tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.cad-tab-btn').forEach(btn => {
+        const active = btn.getAttribute('data-cad-tab') === tabName;
+        btn.className = active
+          ? 'cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2 bg-brand-600 text-white shadow-sm'
+          : 'cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2 bg-slate-100 text-slate-700 hover:bg-slate-200';
+      });
+
+      renderCadastrosView();
+      lucide.createIcons();
+    }
+
+    function renderCadastrosView() {
+      // 1. Lista Motoboys
+      document.getElementById('list-motoboys').innerHTML = db.motoboys.map(m => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 font-semibold text-slate-800">${m.nome}</td>
+          <td class="py-3 px-4 text-slate-600">${m.telefone}</td>
+          <td class="py-3 px-4 font-mono text-xs">${m.placa}</td>
+          <td class="py-3 px-4 text-xs font-semibold text-slate-700">
+            ${m.valorCorrida ? formatBRL(m.valorCorrida) + ' (fixo)' : 'Taxa do Bairro'}
+          </td>
+          <td class="py-3 px-4">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${m.ativo ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600'}">
+              ${m.ativo ? 'Ativo' : 'Inativo'}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+            <button onclick="toggleMotoboyStatus('${m.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+              ${m.ativo ? 'Desativar' : 'Ativar'}
+            </button>
+            <button onclick="removeEntity('motoboys', '${m.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold">
+              Excluir
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      // 2. Lista Empresas
+      document.getElementById('list-empresas').innerHTML = db.empresas.map(e => {
+        const qtdLojas = db.lojas.filter(l => l.empresaId === e.id).length;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-semibold text-slate-800">${e.nome}</td>
+            <td class="py-3 px-4 font-mono text-xs text-slate-600">${e.cnpj}</td>
+            <td class="py-3 px-4 text-slate-600">${qtdLojas} loja(s)</td>
+            <td class="py-3 px-4 text-right">
+              <button onclick="removeEntity('empresas', '${e.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold">
+                Excluir
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // 3. Select de Empresas no form Loja + Lista Lojas
+      document.getElementById('loj-empresa').innerHTML = db.empresas.map(e =>
+        `<option value="${e.id}">${e.nome}</option>`
+      ).join('');
+
+      document.getElementById('list-lojas').innerHTML = db.lojas.map(l => {
+        const emp = db.empresas.find(e => e.id === l.empresaId);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-semibold text-slate-800">${l.nome}</td>
+            <td class="py-3 px-4 text-slate-600">${emp ? emp.nome : '—'}</td>
+            <td class="py-3 px-4 text-slate-600">${l.telefone}</td>
+            <td class="py-3 px-4 text-right">
+              <button onclick="removeEntity('lojas', '${l.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold">
+                Excluir
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // 4. Lista Usuários (Gestor e Admin)
+      document.getElementById('list-usuarios').innerHTML = db.usuarios.map(u => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 font-semibold text-slate-800">${u.nome}</td>
+          <td class="py-3 px-4 text-slate-600">${u.email}</td>
+          <td class="py-3 px-4">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${u.role === 'ADMIN' ? 'bg-brand-50 text-brand-700' : 'bg-blue-50 text-blue-700'}">
+              ${u.role === 'ADMIN' ? 'Administrador' : 'Gestor'}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-right">
+            ${u.id !== currentUser?.id ? `
+              <button onclick="removeEntity('usuarios', '${u.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold">
+                Excluir
+              </button>
+            ` : '<span class="text-xs text-slate-400">Sessão atual</span>'}
+          </td>
+        </tr>
+      `).join('');
+
+      // 5. Lista Bairros e Taxas
+      document.getElementById('list-bairros').innerHTML = db.bairros.map(b => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 font-semibold text-slate-800">${b.nome}</td>
+          <td class="py-3 px-4 font-bold text-emerald-700">${formatBRL(b.taxa)}</td>
+          <td class="py-3 px-4 text-right">
+            <button onclick="removeEntity('bairros', '${b.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold">
+              Excluir
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // Máscaras de telefone nos cadastros
+    document.getElementById('mot-telefone').addEventListener('input', function () { maskPhone(this); });
+    document.getElementById('loj-telefone').addEventListener('input', function () { maskPhone(this); });
+
+    // Submit Motoboy
+    document.getElementById('form-cad-motoboy').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const valorRaw = document.getElementById('mot-valor').value;
+      db.motoboys.push({
+        id: 'mot-' + Date.now(),
+        nome: document.getElementById('mot-nome').value.trim(),
+        telefone: document.getElementById('mot-telefone').value.trim(),
+        placa: document.getElementById('mot-placa').value.trim().toUpperCase(),
+        valorCorrida: valorRaw !== '' ? parseFloat(valorRaw) : null,
+        ativo: true
+      });
+      saveDB();
+      this.reset();
+      renderCadastrosView();
+      showToast('Motoboy cadastrado com sucesso!');
+    });
+
+    // Submit Empresa
+    document.getElementById('form-cad-empresa').addEventListener('submit', function (e) {
+      e.preventDefault();
+      db.empresas.push({
+        id: 'emp-' + Date.now(),
+        nome: document.getElementById('emp-nome').value.trim(),
+        cnpj: document.getElementById('emp-cnpj').value.trim()
+      });
+      saveDB();
+      this.reset();
+      renderCadastrosView();
+      showToast('Empresa cadastrada com sucesso!');
+    });
+
+    // Submit Loja
+    document.getElementById('form-cad-loja').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const empresaId = document.getElementById('loj-empresa').value;
+      if (!empresaId) {
+        showToast('Cadastre uma empresa antes de vincular uma loja.', 'warning');
+        return;
+      }
+      db.lojas.push({
+        id: 'loj-' + Date.now(),
+        nome: document.getElementById('loj-nome').value.trim(),
+        empresaId,
+        telefone: document.getElementById('loj-telefone').value.trim()
+      });
+      saveDB();
+      this.reset();
+      renderCadastrosView();
+      showToast('Loja cadastrada com sucesso!');
+    });
+
+    // Submit Usuário (Gestor / Admin)
+    document.getElementById('form-cad-usuario').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const email = document.getElementById('usr-email').value.trim();
+      if (db.usuarios.some(u => u.email.toLowerCase() === email.toLowerCase())) {
+        showToast('Já existe um usuário com este e-mail/código.', 'error');
+        return;
+      }
+      db.usuarios.push({
+        id: 'usr-' + Date.now(),
+        nome: document.getElementById('usr-nome').value.trim(),
+        email,
+        senha: document.getElementById('usr-senha').value,
+        role: document.getElementById('usr-role').value,
+        ativo: true
+      });
+      saveDB();
+      this.reset();
+      renderCadastrosView();
+      showToast('Gestor/Administrador cadastrado com sucesso!');
+    });
+
+    // Submit Bairro e Taxa
+    document.getElementById('form-cad-bairro').addEventListener('submit', function (e) {
+      e.preventDefault();
+      db.bairros.push({
+        id: 'bai-' + Date.now(),
+        nome: document.getElementById('bai-nome').value.trim(),
+        taxa: parseFloat(document.getElementById('bai-taxa').value)
+      });
+      saveDB();
+      this.reset();
+      renderCadastrosView();
+      showToast('Bairro e taxa cadastrados com sucesso!');
+    });
+
+    function toggleMotoboyStatus(id) {
+      const m = db.motoboys.find(item => item.id === id);
+      if (m) {
+        m.ativo = !m.ativo;
+        saveDB();
+        renderCadastrosView();
+        showToast(`Motoboy ${m.nome} agora está ${m.ativo ? 'Ativo' : 'Inativo'}.`);
+      }
+    }
+
+    function removeEntity(collection, id) {
+      const idx = db[collection].findIndex(item => item.id === id);
+      if (idx !== -1) {
+        db[collection].splice(idx, 1);
+        saveDB();
+        renderCadastrosView();
+        showToast('Registro excluído.', 'warning');
+      }
+    }
+
+    // =========================================================================
+    // 7. TELA 5: RELATÓRIOS & GERAÇÃO REAL DE PDF
+    // =========================================================================
+    function toInputDate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function setReportPreset(preset) {
+      const end = new Date();
+      const start = new Date();
+      if (preset === 'semanal') {
+        start.setDate(end.getDate() - 6);
+      } else if (preset === 'mensal') {
+        start.setDate(1);
+      }
+      document.getElementById('rel-inicio').value = toInputDate(start);
+      document.getElementById('rel-fim').value = toInputDate(end);
+      renderReport();
+    }
+
+    function getFilteredReportOrders() {
+      const startVal = document.getElementById('rel-inicio').value;
+      const endVal = document.getElementById('rel-fim').value;
+
+      const startDate = startVal ? new Date(startVal + 'T00:00:00') : new Date('2000-01-01T00:00:00');
+      const endDate = endVal ? new Date(endVal + 'T23:59:59') : new Date('2099-12-31T23:59:59');
+
+      return db.pedidos.filter(p => {
+        const d = new Date(p.despachadoEm);
+        return d >= startDate && d <= endDate;
+      }).sort((a, b) => new Date(b.despachadoEm) - new Date(a.despachadoEm));
+    }
+
+    let lastReportExportData = { title: '', subtitle: '', headers: [], rows: [], summary: '' };
+
+    function renderReport() {
+      const tipo = document.getElementById('rel-tipo').value;
+      const orders = getFilteredReportOrders();
+
+      const startVal = document.getElementById('rel-inicio').value;
+      const endVal = document.getElementById('rel-fim').value;
+      const periodText = `${startVal ? startVal.split('-').reverse().join('/') : 'Início'} até ${endVal ? endVal.split('-').reverse().join('/') : 'Hoje'}`;
+      document.getElementById('rel-period-badge').textContent = `Período: ${periodText}`;
+
+      const totalCorridas = orders.length;
+      const valorTotalTaxas = orders.reduce((acc, p) => acc + Number(p.valorTaxa || 0), 0);
+      const ticketMedio = totalCorridas > 0 ? valorTotalTaxas / totalCorridas : 0;
+
+      document.getElementById('rel-kpi-corridas').textContent = totalCorridas;
+      document.getElementById('rel-kpi-valor').textContent = formatBRL(valorTotalTaxas);
+      document.getElementById('rel-kpi-ticket').textContent = formatBRL(ticketMedio);
+
+      const container = document.getElementById('rel-table-container');
+
+      if (tipo === 'motoboy') {
+        document.getElementById('rel-table-title').textContent = 'Relatório por Motoboy — Corridas, Valores e Códigos dos Pedidos';
+        const rowsData = db.motoboys.map(m => {
+          const mOrders = orders.filter(p => p.motoboyId === m.id);
+          const totalReceber = mOrders.reduce((acc, p) => {
+            const val = m.valorCorrida ? Number(m.valorCorrida) : Number(p.valorTaxa);
+            return acc + val;
+          }, 0);
+          const codigos = mOrders.map(p => `#${p.numeroPedido} (${p.codigoPedido})`).join(', ') || '—';
+          return {
+            motoboy: `${m.nome} (${m.placa})`,
+            qtd: mOrders.length,
+            regraValor: m.valorCorrida ? formatBRL(m.valorCorrida) + ' / corrida' : 'Taxa do Bairro',
+            total: totalReceber,
+            codigos
+          };
+        }).filter(r => r.qtd > 0);
+
+        lastReportExportData = {
+          title: 'Relatorio de Entregas por Motoboy',
+          subtitle: `Periodo: ${periodText} | Total Geral: ${formatBRL(valorTotalTaxas)}`,
+          headers: ['Motoboy', 'Corridas', 'Base Calculo', 'Total a Pagar', 'Codigos dos Pedidos'],
+          rows: rowsData.map(r => [r.motoboy, String(r.qtd), r.regraValor, formatBRL(r.total), r.codigos])
+        };
+
+        container.innerHTML = `
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                <th class="py-3.5 px-4">Motoboy</th>
+                <th class="py-3.5 px-4">Total Corridas</th>
+                <th class="py-3.5 px-4">Valor por Corrida</th>
+                <th class="py-3.5 px-4">Valor Total Acumulado</th>
+                <th class="py-3.5 px-4">Códigos dos Pedidos Realizados</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-sm">
+              ${rowsData.length === 0
+                ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">Nenhuma corrida encontrada no período selecionado.</td></tr>'
+                : rowsData.map(r => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="py-3.5 px-4 font-bold text-slate-900">${r.motoboy}</td>
+                    <td class="py-3.5 px-4 font-semibold text-slate-800">${r.qtd}</td>
+                    <td class="py-3.5 px-4 text-slate-600">${r.regraValor}</td>
+                    <td class="py-3.5 px-4 font-extrabold text-emerald-700">${formatBRL(r.total)}</td>
+                    <td class="py-3.5 px-4 font-mono text-xs text-slate-600 max-w-md">${r.codigos}</td>
+                  </tr>
+                `).join('')}
+            </tbody>
+          </table>
+        `;
+      } else if (tipo === 'empresa') {
+        document.getElementById('rel-table-title').textContent = 'Relatório por Empresa / Loja — Faturamento e Códigos';
+        const rowsData = db.empresas.map(emp => {
+          const empLojasIds = db.lojas.filter(l => l.empresaId === emp.id).map(l => l.id);
+          const empOrders = orders.filter(p => empLojasIds.includes(p.lojaId));
+          const total = empOrders.reduce((acc, p) => acc + Number(p.valorTaxa), 0);
+          const codigos = empOrders.map(p => `#${p.numeroPedido} (${p.codigoPedido})`).join(', ') || '—';
+          return {
+            empresa: emp.nome,
+            cnpj: emp.cnpj,
+            qtd: empOrders.length,
+            total,
+            codigos
+          };
+        }).filter(r => r.qtd > 0);
+
+        lastReportExportData = {
+          title: 'Relatorio Consolidado por Empresa',
+          subtitle: `Periodo: ${periodText} | Total Geral: ${formatBRL(valorTotalTaxas)}`,
+          headers: ['Empresa', 'CNPJ', 'Pedidos', 'Valor Total', 'Codigos dos Pedidos'],
+          rows: rowsData.map(r => [r.empresa, r.cnpj, String(r.qtd), formatBRL(r.total), r.codigos])
+        };
+
+        container.innerHTML = `
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                <th class="py-3.5 px-4">Empresa</th>
+                <th class="py-3.5 px-4">CNPJ</th>
+                <th class="py-3.5 px-4">Qtd. Pedidos</th>
+                <th class="py-3.5 px-4">Total Taxas</th>
+                <th class="py-3.5 px-4">Códigos dos Pedidos</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-sm">
+              ${rowsData.length === 0
+                ? '<tr><td colspan="5" class="py-8 text-center text-slate-400">Nenhum pedido registrado para empresas neste período.</td></tr>'
+                : rowsData.map(r => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="py-3.5 px-4 font-bold text-slate-900">${r.empresa}</td>
+                    <td class="py-3.5 px-4 font-mono text-xs text-slate-600">${r.cnpj}</td>
+                    <td class="py-3.5 px-4 font-semibold text-slate-800">${r.qtd}</td>
+                    <td class="py-3.5 px-4 font-extrabold text-emerald-700">${formatBRL(r.total)}</td>
+                    <td class="py-3.5 px-4 font-mono text-xs text-slate-600 max-w-md">${r.codigos}</td>
+                  </tr>
+                `).join('')}
+            </tbody>
+          </table>
+        `;
+      } else {
+        document.getElementById('rel-table-title').textContent = 'Relatório Consolidado Semanal / Mensal — Detalhamento por Pedido';
+        lastReportExportData = {
+          title: 'Relatorio Detalhado de Pedidos (Semanal / Mensal)',
+          subtitle: `Periodo: ${periodText} | Corridas: ${totalCorridas} | Total: ${formatBRL(valorTotalTaxas)}`,
+          headers: ['Pedido', 'Codigo', 'Loja', 'Motoboy', 'Bairro', 'Data/Hora', 'Taxa'],
+          rows: orders.map(p => {
+            const loja = db.lojas.find(l => l.id === p.lojaId)?.nome || '—';
+            const motoboy = db.motoboys.find(m => m.id === p.motoboyId)?.nome || '—';
+            const bairro = db.bairros.find(b => b.id === p.bairroId)?.nome || '—';
+            return [`#${p.numeroPedido}`, p.codigoPedido, loja, motoboy, bairro, formatDateTime(p.despachadoEm), formatBRL(p.valorTaxa)];
+          })
+        };
+
+        container.innerHTML = `
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                <th class="py-3.5 px-4">Nº Pedido</th>
+                <th class="py-3.5 px-4">Código Pedido</th>
+                <th class="py-3.5 px-4">Loja</th>
+                <th class="py-3.5 px-4">Motoboy</th>
+                <th class="py-3.5 px-4">Bairro</th>
+                <th class="py-3.5 px-4">Data / Hora</th>
+                <th class="py-3.5 px-4">Valor Taxa</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-sm">
+              ${orders.length === 0
+                ? '<tr><td colspan="7" class="py-8 text-center text-slate-400">Nenhum pedido no período selecionado.</td></tr>'
+                : orders.map(p => {
+                  const loja = db.lojas.find(l => l.id === p.lojaId)?.nome || '—';
+                  const motoboy = db.motoboys.find(m => m.id === p.motoboyId)?.nome || '—';
+                  const bairro = db.bairros.find(b => b.id === p.bairroId)?.nome || '—';
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="py-3.5 px-4 font-bold text-slate-900">#${p.numeroPedido}</td>
+                      <td class="py-3.5 px-4 font-mono text-xs text-slate-700">${p.codigoPedido}</td>
+                      <td class="py-3.5 px-4 text-slate-800">${loja}</td>
+                      <td class="py-3.5 px-4 text-slate-800">${motoboy}</td>
+                      <td class="py-3.5 px-4 text-slate-600">${bairro}</td>
+                      <td class="py-3.5 px-4 text-xs text-slate-500">${formatDateTime(p.despachadoEm)}</td>
+                      <td class="py-3.5 px-4 font-bold text-emerald-700">${formatBRL(p.valorTaxa)}</td>
+                    </tr>
+                  `;
+                }).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+    }
+
+    function exportReportPDF() {
+      if (!lastReportExportData.rows || lastReportExportData.rows.length === 0) {
+        showToast('Não há dados no período filtrado para exportar em PDF.', 'warning');
+        return;
+      }
+
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'landscape' });
+
+        // Cabeçalho estilizado
+        doc.setFillColor(15, 23, 42);
+        doc.rect(0, 0, 297, 26, 'F');
+
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(16);
+        doc.setFont('helvetica', 'bold');
+        doc.text('JC Emp Gestor v1.2 — ' + lastReportExportData.title, 14, 12);
+
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        doc.text(lastReportExportData.subtitle, 14, 20);
+
+        doc.autoTable({
+          startY: 32,
+          head: [lastReportExportData.headers],
+          body: lastReportExportData.rows,
+          styles: { fontSize: 9, cellPadding: 3 },
+          headStyles: { fillColor: [234, 88, 12], textColor: 255, fontStyle: 'bold' },
+          alternateRowStyles: { fillColor: [248, 250, 252] }
+        });
+
+        const fileName = `relatorio-jc-emp-gestor-v1.2-${new Date().toISOString().slice(0, 10)}.pdf`;
+        doc.save(fileName);
+        showToast(`PDF "${fileName}" gerado e baixado com sucesso!`);
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao gerar o PDF. Tente novamente.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 8. INICIALIZAÇÃO AO CARREGAR A PÁGINA
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      if (currentUser) {
+        initAppAfterLogin();
+      }
+    });
+  </script>
+</body>
+</html>
