@@ -192,6 +192,31 @@
             <i data-lucide="arrow-right" class="w-4 h-4"></i>
           </button>
         </form>
+
+        <form id="form-setup-admin" class="space-y-4 hidden">
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+            Primeiro acesso seguro: defina o administrador. Seus cadastros já salvos neste navegador serão mantidos.
+          </div>
+          <div>
+            <label for="setup-nome" class="block text-sm font-semibold text-slate-700 mb-1.5">Nome do administrador</label>
+            <input type="text" id="setup-nome" required placeholder="Seu nome" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+          </div>
+          <div>
+            <label for="setup-email" class="block text-sm font-semibold text-slate-700 mb-1.5">E-mail de acesso</label>
+            <input type="email" id="setup-email" required placeholder="seu@email.com" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+          </div>
+          <div>
+            <label for="setup-senha" class="block text-sm font-semibold text-slate-700 mb-1.5">Nova senha</label>
+            <input type="password" id="setup-senha" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+          </div>
+          <div>
+            <label for="setup-senha-confirm" class="block text-sm font-semibold text-slate-700 mb-1.5">Confirmar nova senha</label>
+            <input type="password" id="setup-senha-confirm" required minlength="6" placeholder="Repita a senha" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+          </div>
+          <button type="submit" class="w-full py-3.5 px-4 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-brand-600/20 transition">
+            Definir administrador e entrar
+          </button>
+        </form>
       </div>
     </div>
   </section>
@@ -998,10 +1023,7 @@
     }
 
     const DEFAULT_DB = {
-      usuarios: [
-        { id: 'usr-master', nome: 'Rogério (Master)', email: 'rogerionegocios682@gmail.com', senha: '@eRro404', role: 'ADMIN', ativo: true },
-        { id: 'usr-jcemp', nome: 'JC Emp', email: 'jcemp@gmail.com', senha: 'jc2027', role: 'GESTOR', ativo: true }
-      ],
+      usuarios: [],
       empresas: [
         { id: 'emp-1', nome: 'Grupo Sabor Nordestino Ltda', cnpj: '12.345.678/0001-90' },
         { id: 'emp-2', nome: 'Rede Farma & Saúde S.A.', cnpj: '98.765.432/0001-10' }
@@ -1098,30 +1120,17 @@
     let currentView = 'dashboard';
     let currentCadastroTab = 'motoboys';
 
-    function ensureDefaultUsers(database) {
+    function migrateLegacyDatabase(database) {
+      if (!database || typeof database !== 'object') {
+        return JSON.parse(JSON.stringify(DEFAULT_DB));
+      }
       if (!Array.isArray(database.usuarios)) {
         database.usuarios = [];
       }
-      const requiredUsers = [
-        { id: 'usr-master', nome: 'Rogério (Master)', email: 'rogerionegocios682@gmail.com', senha: '@eRro404', role: 'ADMIN', ativo: true },
-        { id: 'usr-jcemp', nome: 'JC Emp', email: 'jcemp@gmail.com', senha: 'jc2027', role: 'GESTOR', ativo: true }
-      ];
-      let modified = false;
-      requiredUsers.forEach(reqUser => {
-        const existing = database.usuarios.find(u => u.email.toLowerCase() === reqUser.email.toLowerCase());
-        if (!existing) {
-          database.usuarios.unshift(reqUser);
-          modified = true;
-        } else {
-          existing.nome = reqUser.nome;
-          existing.senha = reqUser.senha;
-          existing.role = reqUser.role;
-          existing.ativo = true;
-          modified = true;
-        }
-      });
-      if (modified) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(database));
+      // Preserva todos os cadastros locais. Apenas marca que o acesso
+      // administrador precisa ser (re)definido uma vez, sem senha no código.
+      if (database.adminSetupV2 !== true) {
+        database.adminSetupV2 = false;
       }
       return database;
     }
@@ -1134,7 +1143,7 @@
           localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
           return initial;
         }
-        return ensureDefaultUsers(JSON.parse(raw));
+        return migrateLegacyDatabase(JSON.parse(raw));
       } catch (e) {
         return JSON.parse(JSON.stringify(DEFAULT_DB));
       }
@@ -1156,7 +1165,8 @@
     function saveSession(user) {
       currentUser = user;
       if (user) {
-        localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+        const { senha, ...sessionUser } = user;
+        localStorage.setItem(SESSION_KEY, JSON.stringify(sessionUser));
       } else {
         localStorage.removeItem(SESSION_KEY);
       }
@@ -1247,17 +1257,53 @@
       showToast(`Bem-vindo(a), ${user.nome}!`);
     });
 
-    function quickLogin(email, senha) {
-      document.getElementById('login-email').value = email;
-      document.getElementById('login-senha').value = senha;
-      document.getElementById('form-login').dispatchEvent(new Event('submit'));
+
+    function needsAdminSetup() {
+      return db.adminSetupV2 !== true;
     }
+
+    function updateAuthScreen() {
+      const setup = needsAdminSetup();
+      document.getElementById('form-login').classList.toggle('hidden', setup);
+      document.getElementById('form-setup-admin').classList.toggle('hidden', !setup);
+      if (setup) {
+        saveSession(null);
+      }
+    }
+
+    document.getElementById('form-setup-admin').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const nome = document.getElementById('setup-nome').value.trim();
+      const email = document.getElementById('setup-email').value.trim().toLowerCase();
+      const senha = document.getElementById('setup-senha').value;
+      const confirmacao = document.getElementById('setup-senha-confirm').value;
+      const errBox = document.getElementById('login-error');
+      const errText = document.getElementById('login-error-text');
+      if (senha.length < 6 || senha !== confirmacao) {
+        errText.textContent = 'A senha precisa ter pelo menos 6 caracteres e a confirmação deve ser igual.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      errBox.classList.add('hidden');
+      // Remove apenas os usuários padrão legados (credenciais expostas no
+      // código antigo); mantém os demais usuários e todos os cadastros.
+      db.usuarios = db.usuarios.filter(u => u.id !== 'usr-master' && u.id !== 'usr-jcemp' && String(u.email || '').toLowerCase() !== email);
+      const admin = { id: 'usr-admin-' + Date.now(), nome, email, senha, role: 'ADMIN', ativo: true };
+      db.usuarios.unshift(admin);
+      db.adminSetupV2 = true;
+      saveDB();
+      saveSession(admin);
+      updateAuthScreen();
+      initAppAfterLogin();
+      showToast(`Bem-vindo(a), ${admin.nome}!`);
+    });
 
     function logout() {
       saveSession(null);
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('screen-login').classList.remove('hidden');
       document.getElementById('login-senha').value = '';
+      updateAuthScreen();
     }
 
     function initAppAfterLogin() {
@@ -1383,7 +1429,11 @@
     document.getElementById('btn-mobile-menu').addEventListener('click', () => toggleMobileSidebar(true));
 
     function resetDemoData() {
+      const usuariosAtuais = db.usuarios;
+      const adminSetupV2 = db.adminSetupV2;
       db = JSON.parse(JSON.stringify(DEFAULT_DB));
+      db.usuarios = usuariosAtuais;
+      db.adminSetupV2 = adminSetupV2;
       saveDB();
       navigateTo(currentView);
       showToast('Dados de demonstração restaurados com sucesso!');
@@ -2321,7 +2371,8 @@
     // =========================================================================
     window.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
-      if (currentUser) {
+      updateAuthScreen();
+      if (currentUser && !needsAdminSetup()) {
         initAppAfterLogin();
       }
     });
