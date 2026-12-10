@@ -150,6 +150,10 @@
           <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
           <span id="login-error-text">Credenciais inválidas.</span>
         </div>
+        <div id="login-info" class="hidden mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm flex items-center gap-2">
+          <i data-lucide="clock" class="w-4 h-4 shrink-0"></i>
+          <span id="login-info-text"></span>
+        </div>
 
         <form id="form-login" class="space-y-4">
           <div>
@@ -206,13 +210,13 @@
             <i data-lucide="store" class="w-4 h-4"></i>
             <span>Cadastrar</span>
           </button>
-          <p class="text-center text-xs text-slate-500">Cada loja pode criar seu próprio acesso e cadastrar até 4 lojas por login.</p>
+          <p class="text-center text-xs text-slate-500">Cada loja pode criar seu próprio acesso (liberado pelo administrador) e cadastrar até 4 lojas por login.</p>
         </form>
 
         <form id="form-cadastro-loja" class="space-y-4 hidden">
           <div>
             <h2 class="text-lg font-bold text-slate-900">Cadastrar loja</h2>
-            <p class="text-sm text-slate-500 mt-0.5">Crie o acesso próprio da sua loja. Limite de 4 lojas por login.</p>
+            <p class="text-sm text-slate-500 mt-0.5">Crie o acesso próprio da sua loja. Após o cadastro, aguarde a liberação do administrador para entrar. Limite de 4 lojas por login.</p>
           </div>
           <div>
             <label for="cad-loja-nome" class="block text-sm font-semibold text-slate-700 mb-1.5">Nome da loja</label>
@@ -235,7 +239,7 @@
             <input type="password" id="cad-loja-senha-confirm" required minlength="6" placeholder="Repita a senha" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
           </div>
           <button type="submit" class="w-full py-3.5 px-4 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-brand-600/20 transition">
-            Cadastrar e entrar
+            Cadastrar e aguardar liberação
           </button>
           <button type="button" id="btn-voltar-login" class="w-full py-3 px-4 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-xl border border-slate-300 transition">
             Já tenho acesso
@@ -355,6 +359,17 @@
           >
             <i data-lucide="folder-plus" class="w-5 h-5"></i>
             <span>Cadastros</span>
+          </button>
+
+          <button
+            id="nav-btn-master"
+            onclick="navigateTo('master')"
+            data-nav="master"
+            class="nav-btn hidden w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition text-left"
+          >
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+            <span class="flex-1">Painel Master</span>
+            <span id="master-pending-badge" class="hidden px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-extrabold">0</span>
           </button>
 
           <button
@@ -976,6 +991,51 @@
       </section>
 
       <!-- =================================================================
+           PAINEL MASTER: LIBERAÇÃO DE CLIENTES (SÓ ADMIN)
+      ================================================================== -->
+      <section id="view-master" class="hidden space-y-6">
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+          <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Painel Master</h1>
+          <p class="text-sm text-slate-500 mt-0.5">Libere, bloqueie ou exclua o acesso dos clientes cadastrados. Novos cadastros entram como pendentes e só acessam após a sua liberação.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5">
+            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+              <p class="text-xs font-semibold text-amber-700 uppercase">Pendentes de liberação</p>
+              <p id="master-kpi-pendentes" class="text-2xl font-extrabold text-amber-800 mt-1">0</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+              <p class="text-xs font-semibold text-emerald-700 uppercase">Liberados / Ativos</p>
+              <p id="master-kpi-liberados" class="text-2xl font-extrabold text-emerald-800 mt-1">0</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-red-50 border border-red-200">
+              <p class="text-xs font-semibold text-red-700 uppercase">Bloqueados</p>
+              <p id="master-kpi-bloqueados" class="text-2xl font-extrabold text-red-800 mt-1">0</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <div class="p-5 border-b border-slate-100">
+            <h2 class="text-lg font-bold text-slate-900">Clientes Cadastrados</h2>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                  <th class="py-3 px-4">Cliente</th>
+                  <th class="py-3 px-4">E-mail / Login</th>
+                  <th class="py-3 px-4">Lojas</th>
+                  <th class="py-3 px-4">Cadastro</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="list-clientes-master" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
            TELA 5: RELATÓRIOS + EXPORTAÇÃO EM PDF
       ================================================================== -->
       <section id="view-relatorios" class="hidden space-y-6">
@@ -1181,6 +1241,14 @@
       if (!Array.isArray(database.usuarios)) {
         database.usuarios = [];
       }
+      // Status de acesso (Painel Master): clientes já existentes ficam
+      // liberados; só novos auto-cadastros nascem pendentes.
+      database.usuarios.forEach(u => {
+        if (!['PENDENTE', 'LIBERADO', 'BLOQUEADO'].includes(u.statusAcesso)) {
+          u.statusAcesso = u.ativo === false ? 'BLOQUEADO' : 'LIBERADO';
+        }
+        u.ativo = u.statusAcesso === 'LIBERADO';
+      });
       // Preserva todos os cadastros locais. Apenas marca que o acesso
       // administrador precisa ser (re)definido uma vez, sem senha no código.
       if (database.adminSetupV2 !== true) {
@@ -1197,7 +1265,9 @@
           localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
           return initial;
         }
-        return migrateLegacyDatabase(JSON.parse(raw));
+        const migrated = migrateLegacyDatabase(JSON.parse(raw));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+        return migrated;
       } catch (e) {
         return JSON.parse(JSON.stringify(DEFAULT_DB));
       }
@@ -1224,6 +1294,24 @@
       } else {
         localStorage.removeItem(SESSION_KEY);
       }
+    }
+
+    function getStatusAcesso(user) {
+      if (!user) return 'BLOQUEADO';
+      if (['PENDENTE', 'LIBERADO', 'BLOQUEADO'].includes(user.statusAcesso)) return user.statusAcesso;
+      return user.ativo === false ? 'BLOQUEADO' : 'LIBERADO';
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function atualizarBadgeMaster() {
+      const badge = document.getElementById('master-pending-badge');
+      if (!badge) return;
+      const pendentes = db.usuarios.filter(u => getStatusAcesso(u) === 'PENDENTE').length;
+      badge.textContent = pendentes;
+      badge.classList.toggle('hidden', pendentes === 0);
     }
 
     // Lojas novas guardam o login que as cadastrou (criadoPorId). Lojas
@@ -1318,17 +1406,30 @@
       const senhaInput = document.getElementById('login-senha').value;
 
       const user = db.usuarios.find(
-        u => u.email.toLowerCase() === loginInput && u.senha === senhaInput && u.ativo !== false
+        u => String(u.email || '').toLowerCase() === loginInput && u.senha === senhaInput
       );
 
+      const errBox = document.getElementById('login-error');
+      const errText = document.getElementById('login-error-text');
+      document.getElementById('login-info').classList.add('hidden');
       if (!user) {
-        const errBox = document.getElementById('login-error');
-        document.getElementById('login-error-text').textContent = 'E-mail/código ou senha incorretos.';
+        errText.textContent = 'E-mail/código ou senha incorretos.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      const statusAcesso = getStatusAcesso(user);
+      if (statusAcesso === 'PENDENTE') {
+        errText.textContent = 'Seu cadastro está pendente de liberação pelo administrador. Aguarde a liberação para entrar.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (statusAcesso !== 'LIBERADO') {
+        errText.textContent = 'Seu acesso foi bloqueado pelo administrador. Entre em contato para reativar.';
         errBox.classList.remove('hidden');
         return;
       }
 
-      document.getElementById('login-error').classList.add('hidden');
+      errBox.classList.add('hidden');
       saveSession(user);
       initAppAfterLogin();
       showToast(`Bem-vindo(a), ${user.nome}!`);
@@ -1344,6 +1445,7 @@
         document.getElementById(id).classList.toggle('hidden', id !== formId);
       });
       document.getElementById('login-error').classList.add('hidden');
+      document.getElementById('login-info').classList.add('hidden');
     }
 
     document.getElementById('btn-abrir-cadastro').addEventListener('click', function () {
@@ -1354,8 +1456,9 @@
       showAuthForm('form-login');
     });
 
-    // Auto-cadastro: cada loja cria seu próprio login (perfil Gestor) e já
-    // entra com a primeira loja cadastrada, contando no limite de 4/login.
+    // Auto-cadastro: cada loja cria seu próprio login (perfil Gestor) como
+    // PENDENTE; só entra após liberação no Painel Master. A primeira loja
+    // já fica cadastrada, contando no limite de 4/login.
     document.getElementById('form-cadastro-loja').addEventListener('submit', function (e) {
       e.preventDefault();
       const nomeLoja = document.getElementById('cad-loja-nome').value.trim();
@@ -1379,7 +1482,7 @@
       errBox.classList.add('hidden');
 
       const agora = Date.now();
-      const user = { id: 'usr-loja-' + agora, nome: nomeLoja, email, senha, role: 'GESTOR', tipo: 'LOJA', ativo: true };
+      const user = { id: 'usr-loja-' + agora, nome: nomeLoja, email, senha, role: 'GESTOR', tipo: 'LOJA', ativo: false, statusAcesso: 'PENDENTE', criadoEm: new Date(agora).toISOString() };
       const empresa = { id: 'emp-' + agora, nome: nomeLoja, cnpj: '' };
       db.usuarios.push(user);
       db.empresas.push(empresa);
@@ -1392,9 +1495,10 @@
       });
       saveDB();
       this.reset();
-      saveSession(user);
-      initAppAfterLogin();
-      showToast(`Conta da loja criada! Você está usando 1/${MAX_LOJAS_POR_LOGIN} lojas deste login.`);
+      showAuthForm('form-login');
+      document.getElementById('login-email').value = email;
+      document.getElementById('login-info-text').textContent = 'Cadastro recebido! Seu acesso está pendente de liberação pelo administrador. Você poderá entrar assim que for liberado.';
+      document.getElementById('login-info').classList.remove('hidden');
     });
 
     function updateAuthScreen() {
@@ -1422,7 +1526,7 @@
       // Remove apenas os usuários padrão legados (credenciais expostas no
       // código antigo); mantém os demais usuários e todos os cadastros.
       db.usuarios = db.usuarios.filter(u => u.id !== 'usr-master' && u.id !== 'usr-jcemp' && String(u.email || '').toLowerCase() !== email);
-      const admin = { id: 'usr-admin-' + Date.now(), nome, email, senha, role: 'ADMIN', ativo: true };
+      const admin = { id: 'usr-admin-' + Date.now(), nome, email, senha, role: 'ADMIN', ativo: true, statusAcesso: 'LIBERADO', criadoEm: new Date().toISOString() };
       db.usuarios.unshift(admin);
       db.adminSetupV2 = true;
       saveDB();
@@ -1486,7 +1590,14 @@
         }
       }
 
-      // 4. Aba de Cadastro de Gestor e Admin
+      // 4. Painel Master (só ADMIN)
+      const navMaster = document.getElementById('nav-btn-master');
+      if (navMaster) {
+        navMaster.classList.toggle('hidden', !currentUser || currentUser.role !== 'ADMIN');
+      }
+      atualizarBadgeMaster();
+
+      // 5. Aba de Cadastro de Gestor e Admin
       const cadTabUsuarios = document.getElementById('cad-tab-btn-usuarios');
       const tabUsuariosContent = document.getElementById('tab-usuarios');
       if (cadTabUsuarios) {
@@ -1506,12 +1617,16 @@
         showToast('Acesso restrito: Gestores não possuem permissão para visualizar relatórios.', 'warning');
         view = 'dashboard';
       }
+      if (view === 'master' && (!currentUser || currentUser.role !== 'ADMIN')) {
+        showToast('Acesso restrito: o Painel Master é exclusivo do administrador.', 'warning');
+        view = 'dashboard';
+      }
 
       currentView = view;
       toggleMobileSidebar(false);
 
       // Esconde todas as telas
-      ['dashboard', 'despacho', 'cadastros', 'relatorios'].forEach(v => {
+      ['dashboard', 'despacho', 'cadastros', 'master', 'relatorios'].forEach(v => {
         document.getElementById(`view-${v}`).classList.add('hidden');
       });
       document.getElementById(`view-${view}`).classList.remove('hidden');
@@ -1538,6 +1653,7 @@
           switchCadastroTab(currentCadastroTab);
         }
       }
+      if (view === 'master') renderMasterPanel();
       if (view === 'relatorios' && !isGestor) renderReport();
 
       lucide.createIcons();
@@ -2202,7 +2318,9 @@
         email,
         senha: document.getElementById('usr-senha').value,
         role: document.getElementById('usr-role').value,
-        ativo: true
+        ativo: true,
+        statusAcesso: 'LIBERADO',
+        criadoEm: new Date().toISOString()
       });
       saveDB();
       this.reset();
@@ -2246,6 +2364,88 @@
         renderCadastrosView();
         showToast('Registro excluído.', 'warning');
       }
+    }
+
+    // =========================================================================
+    // PAINEL MASTER: LIBERAÇÃO DE CLIENTES (SÓ ADMIN)
+    // =========================================================================
+    function renderMasterPanel() {
+      if (!currentUser || currentUser.role !== 'ADMIN') return;
+      const statusLabel = { PENDENTE: 'Pendente', LIBERADO: 'Liberado', BLOQUEADO: 'Bloqueado' };
+      const statusClass = {
+        PENDENTE: 'bg-amber-50 text-amber-700',
+        LIBERADO: 'bg-emerald-50 text-emerald-700',
+        BLOQUEADO: 'bg-red-50 text-red-700'
+      };
+      const counts = { PENDENTE: 0, LIBERADO: 0, BLOQUEADO: 0 };
+      db.usuarios.forEach(u => { counts[getStatusAcesso(u)]++; });
+      document.getElementById('master-kpi-pendentes').textContent = counts.PENDENTE;
+      document.getElementById('master-kpi-liberados').textContent = counts.LIBERADO;
+      document.getElementById('master-kpi-bloqueados').textContent = counts.BLOQUEADO;
+      atualizarBadgeMaster();
+
+      const clientes = [...db.usuarios].sort((a, b) => {
+        const ordem = { PENDENTE: 0, LIBERADO: 1, BLOQUEADO: 2 };
+        return ordem[getStatusAcesso(a)] - ordem[getStatusAcesso(b)];
+      });
+      document.getElementById('list-clientes-master').innerHTML = clientes.length ? clientes.map(u => {
+        const status = getStatusAcesso(u);
+        const qtdLojas = db.lojas.filter(l => l.criadoPorId === u.id).length;
+        const protegido = u.role === 'ADMIN' || u.id === currentUser.id;
+        const acoes = protegido
+          ? '<span class="text-xs text-slate-400">Administrador</span>'
+          : `
+            ${status !== 'LIBERADO' ? `<button onclick="setClienteStatus('${u.id}', 'LIBERADO')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold">${status === 'PENDENTE' ? 'Liberar' : 'Ativar'}</button>` : ''}
+            ${status !== 'BLOQUEADO' ? `<button onclick="setClienteStatus('${u.id}', 'BLOQUEADO')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold">${status === 'PENDENTE' ? 'Recusar/Bloquear' : 'Bloquear'}</button>` : ''}
+            <button onclick="excluirCliente('${u.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold">Excluir acesso</button>`;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4">
+              <span class="font-semibold text-slate-800">${escapeHtml(u.nome)}</span>
+              <span class="block text-xs text-slate-500">${u.role === 'ADMIN' ? 'Administrador' : (u.tipo === 'LOJA' ? 'Cliente / Loja' : 'Gestor')}</span>
+            </td>
+            <td class="py-3 px-4 text-slate-600">${escapeHtml(u.email)}</td>
+            <td class="py-3 px-4 text-slate-600">${qtdLojas}/${MAX_LOJAS_POR_LOGIN}</td>
+            <td class="py-3 px-4 text-slate-600">${u.criadoEm ? formatDateOnly(u.criadoEm) : '—'}</td>
+            <td class="py-3 px-4">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusClass[status]}">${statusLabel[status]}</span>
+            </td>
+            <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">${acoes}</td>
+          </tr>`;
+      }).join('') : '<tr><td colspan="6" class="py-6 px-4 text-center text-slate-500">Nenhum cliente cadastrado ainda.</td></tr>';
+      lucide.createIcons();
+    }
+
+    function setClienteStatus(id, novoStatus) {
+      if (!currentUser || currentUser.role !== 'ADMIN') {
+        showToast('Acesso negado: apenas o administrador pode liberar ou bloquear clientes.', 'error');
+        return;
+      }
+      const cliente = db.usuarios.find(u => u.id === id);
+      if (!cliente || cliente.role === 'ADMIN' || cliente.id === currentUser.id) return;
+      cliente.statusAcesso = novoStatus;
+      cliente.ativo = novoStatus === 'LIBERADO';
+      saveDB();
+      renderMasterPanel();
+      if (currentView === 'cadastros') renderCadastrosView();
+      showToast(novoStatus === 'LIBERADO'
+        ? `Acesso de ${cliente.nome} liberado. O cliente já pode entrar.`
+        : `Acesso de ${cliente.nome} bloqueado.`, novoStatus === 'LIBERADO' ? 'success' : 'warning');
+    }
+
+    function excluirCliente(id) {
+      if (!currentUser || currentUser.role !== 'ADMIN') {
+        showToast('Acesso negado: apenas o administrador pode excluir acessos.', 'error');
+        return;
+      }
+      const cliente = db.usuarios.find(u => u.id === id);
+      if (!cliente || cliente.role === 'ADMIN' || cliente.id === currentUser.id) return;
+      if (!confirm(`Excluir o acesso de ${cliente.nome} (${cliente.email})? As lojas cadastradas serão mantidas.`)) return;
+      db.usuarios = db.usuarios.filter(u => u.id !== id);
+      saveDB();
+      renderMasterPanel();
+      if (currentView === 'cadastros') renderCadastrosView();
+      showToast(`Acesso de ${cliente.nome} excluído.`, 'warning');
     }
 
     // =========================================================================
@@ -2513,6 +2713,15 @@
     // =========================================================================
     window.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
+      if (currentUser) {
+        const sessaoUser = db.usuarios.find(u => u.id === currentUser.id);
+        if (!sessaoUser || getStatusAcesso(sessaoUser) !== 'LIBERADO') {
+          saveSession(null);
+        } else {
+          currentUser = { ...sessaoUser };
+          delete currentUser.senha;
+        }
+      }
       updateAuthScreen();
       if (currentUser && !needsAdminSetup()) {
         initAppAfterLogin();
