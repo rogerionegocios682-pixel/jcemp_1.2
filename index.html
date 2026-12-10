@@ -248,15 +248,15 @@
 
         <form id="form-setup-admin" class="space-y-4 hidden">
           <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
-            Primeiro acesso seguro: defina o administrador. Seus cadastros já salvos neste navegador serão mantidos.
+            Primeiro acesso do administrador master (rogerionegocios682@gmail.com): defina seu nome e uma senha. Seus cadastros já salvos neste navegador serão mantidos.
           </div>
           <div>
             <label for="setup-nome" class="block text-sm font-semibold text-slate-700 mb-1.5">Nome do administrador</label>
             <input type="text" id="setup-nome" required placeholder="Seu nome" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
           </div>
           <div>
-            <label for="setup-email" class="block text-sm font-semibold text-slate-700 mb-1.5">E-mail de acesso</label>
-            <input type="email" id="setup-email" required placeholder="seu@email.com" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+            <label for="setup-email" class="block text-sm font-semibold text-slate-700 mb-1.5">E-mail do administrador master</label>
+            <input type="email" id="setup-email" required readonly value="rogerionegocios682@gmail.com" title="E-mail master fixo" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-slate-100 text-slate-600 text-sm cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
           </div>
           <div>
             <label for="setup-senha" class="block text-sm font-semibold text-slate-700 mb-1.5">Nova senha</label>
@@ -1127,6 +1127,7 @@
     const STORAGE_KEY = 'mototrack_db_v1';
     const SESSION_KEY = 'mototrack_session_v1';
     const MAX_LOJAS_POR_LOGIN = 4;
+    const MASTER_EMAIL = 'rogerionegocios682@gmail.com';
 
     // Utilitário para gerar datas relativas aos últimos dias (mantém dashboard sempre populado)
     function getRelativeDateISO(daysAgo, hour = 12, minute = 30) {
@@ -1253,6 +1254,30 @@
       // administrador precisa ser (re)definido uma vez, sem senha no código.
       if (database.adminSetupV2 !== true) {
         database.adminSetupV2 = false;
+      }
+      // Login master fixo: se o administrador já foi definido com outro
+      // e-mail neste navegador, troca o e-mail dele para o master mantendo
+      // a senha atual. Roda uma única vez (flag), para não rebaixar outros
+      // administradores criados depois.
+      if (database.adminSetupV2 === true && database.masterEmailV1 !== true) {
+        const emailDe = u => String(u.email || '').trim().toLowerCase();
+        const usuarioMaster = database.usuarios.find(u => emailDe(u) === MASTER_EMAIL);
+        const adminAtual = database.usuarios.find(u => u.role === 'ADMIN');
+        if (usuarioMaster) {
+          // Já existe conta com o e-mail master: ela é o administrador.
+          database.usuarios.forEach(u => {
+            if (u !== usuarioMaster && u.role === 'ADMIN') u.role = 'GESTOR';
+          });
+          usuarioMaster.email = MASTER_EMAIL;
+          usuarioMaster.role = 'ADMIN';
+          usuarioMaster.statusAcesso = 'LIBERADO';
+          usuarioMaster.ativo = true;
+        } else if (adminAtual) {
+          adminAtual.email = MASTER_EMAIL;
+          adminAtual.statusAcesso = 'LIBERADO';
+          adminAtual.ativo = true;
+        }
+        database.masterEmailV1 = true;
       }
       return database;
     }
@@ -1474,6 +1499,11 @@
         errBox.classList.remove('hidden');
         return;
       }
+      if (email === MASTER_EMAIL) {
+        errText.textContent = 'Este e-mail é o acesso do administrador master e não pode ser usado para cadastrar loja.';
+        errBox.classList.remove('hidden');
+        return;
+      }
       if (db.usuarios.some(u => String(u.email || '').toLowerCase() === email)) {
         errText.textContent = 'Já existe um acesso com este e-mail. Use outro e-mail ou entre com o acesso existente.';
         errBox.classList.remove('hidden');
@@ -1505,6 +1535,11 @@
       const setup = needsAdminSetup();
       showAuthForm(setup ? 'form-setup-admin' : 'form-login');
       if (setup) {
+        const setupEmail = document.getElementById('setup-email');
+        setupEmail.value = MASTER_EMAIL;
+        setupEmail.readOnly = true;
+      }
+      if (setup) {
         saveSession(null);
       }
     }
@@ -1512,7 +1547,7 @@
     document.getElementById('form-setup-admin').addEventListener('submit', function (e) {
       e.preventDefault();
       const nome = document.getElementById('setup-nome').value.trim();
-      const email = document.getElementById('setup-email').value.trim().toLowerCase();
+      const email = MASTER_EMAIL; // e-mail master fixo; ele só define nome e senha
       const senha = document.getElementById('setup-senha').value;
       const confirmacao = document.getElementById('setup-senha-confirm').value;
       const errBox = document.getElementById('login-error');
@@ -1529,6 +1564,7 @@
       const admin = { id: 'usr-admin-' + Date.now(), nome, email, senha, role: 'ADMIN', ativo: true, statusAcesso: 'LIBERADO', criadoEm: new Date().toISOString() };
       db.usuarios.unshift(admin);
       db.adminSetupV2 = true;
+      db.masterEmailV1 = true;
       saveDB();
       saveSession(admin);
       updateAuthScreen();
@@ -1681,9 +1717,11 @@
     function resetDemoData() {
       const usuariosAtuais = db.usuarios;
       const adminSetupV2 = db.adminSetupV2;
+      const masterEmailV1 = db.masterEmailV1;
       db = JSON.parse(JSON.stringify(DEFAULT_DB));
       db.usuarios = usuariosAtuais;
       db.adminSetupV2 = adminSetupV2;
+      db.masterEmailV1 = masterEmailV1;
       saveDB();
       navigateTo(currentView);
       showToast('Dados de demonstração restaurados com sucesso!');
