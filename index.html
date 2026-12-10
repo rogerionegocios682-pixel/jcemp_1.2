@@ -211,6 +211,43 @@
             <span>Cadastrar</span>
           </button>
           <p class="text-center text-xs text-slate-500">Cada loja pode criar seu próprio acesso (liberado pelo administrador) e cadastrar até 4 lojas por login.</p>
+
+          <div class="flex items-center gap-3 py-1" aria-hidden="true">
+            <span class="h-px flex-1 bg-slate-200"></span>
+            <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Administrador?</span>
+            <span class="h-px flex-1 bg-slate-200"></span>
+          </div>
+
+          <button
+            type="button"
+            id="btn-abrir-master"
+            class="w-full py-3.5 px-4 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold rounded-xl transition flex items-center justify-center gap-2"
+          >
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span>Acesso Master</span>
+          </button>
+        </form>
+
+        <form id="form-master-login" class="space-y-4 hidden">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Acesso Master</h2>
+            <p class="text-sm text-slate-500 mt-0.5">Área exclusiva do administrador master para liberar clientes no Painel Master.</p>
+          </div>
+          <div>
+            <label for="master-email" class="block text-sm font-semibold text-slate-700 mb-1.5">E-mail master</label>
+            <input type="email" id="master-email" required readonly value="rogerionegocios682@gmail.com" title="E-mail master fixo" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-slate-100 text-slate-600 text-sm cursor-not-allowed focus:outline-none" />
+          </div>
+          <div>
+            <label for="master-senha" class="block text-sm font-semibold text-slate-700 mb-1.5">Senha master</label>
+            <input type="password" id="master-senha" required placeholder="••••••••" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+          </div>
+          <button type="submit" class="w-full py-3.5 px-4 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md transition flex items-center justify-center gap-2">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span>Entrar como Master</span>
+          </button>
+          <button type="button" id="btn-voltar-login-master" class="w-full py-3 px-4 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-xl border border-slate-300 transition">
+            Voltar ao login de cliente
+          </button>
         </form>
 
         <form id="form-cadastro-loja" class="space-y-4 hidden">
@@ -248,7 +285,7 @@
 
         <form id="form-setup-admin" class="space-y-4 hidden">
           <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
-            Primeiro acesso do administrador master (rogerionegocios682@gmail.com): defina seu nome e uma senha. Seus cadastros já salvos neste navegador serão mantidos.
+            Primeiro acesso master (rogerionegocios682@gmail.com): defina seu nome e a senha master. Os clientes e cadastros já salvos neste navegador serão mantidos.
           </div>
           <div>
             <label for="setup-nome" class="block text-sm font-semibold text-slate-700 mb-1.5">Nome do administrador</label>
@@ -266,8 +303,11 @@
             <label for="setup-senha-confirm" class="block text-sm font-semibold text-slate-700 mb-1.5">Confirmar nova senha</label>
             <input type="password" id="setup-senha-confirm" required minlength="6" placeholder="Repita a senha" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
           </div>
-          <button type="submit" class="w-full py-3.5 px-4 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-brand-600/20 transition">
-            Definir administrador e entrar
+          <button type="submit" class="w-full py-3.5 px-4 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md transition">
+            Definir senha master e entrar
+          </button>
+          <button type="button" id="btn-voltar-login-setup" class="w-full py-3 px-4 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-xl border border-slate-300 transition">
+            Voltar ao login de cliente
           </button>
         </form>
       </div>
@@ -901,10 +941,10 @@
           </div>
         </div>
 
-        <!-- ABA 4: GESTOR E ADMINISTRADOR -->
+        <!-- ABA 4: GESTORES / CLIENTES (SÓ MASTER) -->
         <div id="tab-usuarios" class="cad-tab-content hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 h-fit">
-            <h2 class="text-lg font-bold text-slate-900 mb-4">Novo Gestor / Administrador</h2>
+            <h2 class="text-lg font-bold text-slate-900 mb-4">Novo Gestor</h2>
             <form id="form-cad-usuario" class="space-y-4">
               <div>
                 <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Nome *</label>
@@ -922,7 +962,6 @@
                 <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Perfil de Acesso *</label>
                 <select id="usr-role" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
                   <option value="GESTOR">Gestor Operacional</option>
-                  <option value="ADMIN">Administrador Geral</option>
                 </select>
               </div>
               <button type="submit" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm transition">
@@ -933,7 +972,7 @@
 
           <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
             <div class="p-5 border-b border-slate-100">
-              <h2 class="text-lg font-bold text-slate-900">Gestores e Administradores</h2>
+              <h2 class="text-lg font-bold text-slate-900">Gestores e Clientes</h2>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
@@ -991,7 +1030,7 @@
       </section>
 
       <!-- =================================================================
-           PAINEL MASTER: LIBERAÇÃO DE CLIENTES (SÓ ADMIN)
+           PAINEL MASTER: LIBERAÇÃO DE CLIENTES (SÓ SESSÃO MASTER)
       ================================================================== -->
       <section id="view-master" class="hidden space-y-6">
         <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
@@ -1255,30 +1294,27 @@
       if (database.adminSetupV2 !== true) {
         database.adminSetupV2 = false;
       }
-      // Login master fixo: se o administrador já foi definido com outro
-      // e-mail neste navegador, troca o e-mail dele para o master mantendo
-      // a senha atual. Roda uma única vez (flag), para não rebaixar outros
-      // administradores criados depois.
-      if (database.adminSetupV2 === true && database.masterEmailV1 !== true) {
-        const emailDe = u => String(u.email || '').trim().toLowerCase();
-        const usuarioMaster = database.usuarios.find(u => emailDe(u) === MASTER_EMAIL);
-        const adminAtual = database.usuarios.find(u => u.role === 'ADMIN');
-        if (usuarioMaster) {
-          // Já existe conta com o e-mail master: ela é o administrador.
-          database.usuarios.forEach(u => {
-            if (u !== usuarioMaster && u.role === 'ADMIN') u.role = 'GESTOR';
-          });
-          usuarioMaster.email = MASTER_EMAIL;
-          usuarioMaster.role = 'ADMIN';
-          usuarioMaster.statusAcesso = 'LIBERADO';
-          usuarioMaster.ativo = true;
-        } else if (adminAtual) {
-          adminAtual.email = MASTER_EMAIL;
-          adminAtual.statusAcesso = 'LIBERADO';
-          adminAtual.ativo = true;
+      // Acesso master separado: só rogerionegocios682@gmail.com é MASTER.
+      // Qualquer outra conta marcada Administrador/MASTER (ex.: cliente
+      // criado como ADMIN) é rebaixada para Gestor/cliente, mantendo o
+      // status de acesso e todos os dados/lojas. Roda sempre (idempotente)
+      // para nenhum cliente voltar a ter Painel Master.
+      const emailDe = u => String(u.email || '').trim().toLowerCase();
+      database.usuarios.forEach(u => {
+        if (emailDe(u) === MASTER_EMAIL) {
+          u.email = MASTER_EMAIL;
+          u.role = 'MASTER';
+          u.statusAcesso = 'LIBERADO';
+          u.ativo = true;
+        } else if (u.role === 'ADMIN' || u.role === 'MASTER') {
+          u.role = 'GESTOR';
         }
+      });
+      if (database.usuarios.some(u => emailDe(u) === MASTER_EMAIL && u.senha)) {
+        database.adminSetupV2 = true;
         database.masterEmailV1 = true;
       }
+      database.masterSeparateV1 = true;
       return database;
     }
 
@@ -1311,12 +1347,36 @@
       }
     }
 
-    function saveSession(user) {
-      currentUser = user;
+    function emailNormalizado(email) {
+      return String(email || '').trim().toLowerCase();
+    }
+
+    function isMasterUser(user) {
+      return !!user && emailNormalizado(user.email) === MASTER_EMAIL && user.role === 'MASTER';
+    }
+
+    // Painel Master só existe na sessão aberta pelo botão "Acesso Master"
+    // da tela de login. Login de cliente/gestor nunca é sessão master.
+    function isMasterSession() {
+      return !!currentUser && currentUser.sessaoMaster === true && isMasterUser(currentUser);
+    }
+
+    function masterAccount() {
+      return db.usuarios.find(u => emailNormalizado(u.email) === MASTER_EMAIL && u.role === 'MASTER' && u.senha) || null;
+    }
+
+    function needsMasterSetup() {
+      return !masterAccount();
+    }
+
+    function saveSession(user, sessaoMaster = false) {
       if (user) {
         const { senha, ...sessionUser } = user;
+        sessionUser.sessaoMaster = sessaoMaster === true && isMasterUser(user);
+        currentUser = sessionUser;
         localStorage.setItem(SESSION_KEY, JSON.stringify(sessionUser));
       } else {
+        currentUser = null;
         localStorage.removeItem(SESSION_KEY);
       }
     }
@@ -1334,7 +1394,7 @@
     function atualizarBadgeMaster() {
       const badge = document.getElementById('master-pending-badge');
       if (!badge) return;
-      const pendentes = db.usuarios.filter(u => getStatusAcesso(u) === 'PENDENTE').length;
+      const pendentes = db.usuarios.filter(u => !isMasterUser(u) && getStatusAcesso(u) === 'PENDENTE').length;
       badge.textContent = pendentes;
       badge.classList.toggle('hidden', pendentes === 0);
     }
@@ -1345,7 +1405,7 @@
     function lojasDoLoginAtual() {
       const lojas = Array.isArray(db.lojas) ? db.lojas : [];
       if (!currentUser || !currentUser.id) return lojas;
-      return lojas.filter(l => l.criadoPorId === currentUser.id || (!l.criadoPorId && currentUser.role === 'ADMIN'));
+      return lojas.filter(l => l.criadoPorId === currentUser.id || (!l.criadoPorId && isMasterSession()));
     }
 
     function atualizarContadorLojas() {
@@ -1430,13 +1490,18 @@
       const loginInput = document.getElementById('login-email').value.trim().toLowerCase();
       const senhaInput = document.getElementById('login-senha').value;
 
-      const user = db.usuarios.find(
-        u => String(u.email || '').toLowerCase() === loginInput && u.senha === senhaInput
-      );
-
       const errBox = document.getElementById('login-error');
       const errText = document.getElementById('login-error-text');
       document.getElementById('login-info').classList.add('hidden');
+      if (loginInput === MASTER_EMAIL) {
+        errText.textContent = 'Este é o acesso master. Use o botão "Acesso Master" abaixo.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      const user = db.usuarios.find(
+        u => emailNormalizado(u.email) === loginInput && u.role !== 'MASTER' && u.senha === senhaInput
+      );
+
       if (!user) {
         errText.textContent = 'E-mail/código ou senha incorretos.';
         errBox.classList.remove('hidden');
@@ -1455,18 +1520,18 @@
       }
 
       errBox.classList.add('hidden');
-      saveSession(user);
+      saveSession(user, false);
       initAppAfterLogin();
       showToast(`Bem-vindo(a), ${user.nome}!`);
     });
 
 
     function needsAdminSetup() {
-      return db.adminSetupV2 !== true;
+      return needsMasterSetup();
     }
 
     function showAuthForm(formId) {
-      ['form-login', 'form-cadastro-loja', 'form-setup-admin'].forEach(id => {
+      ['form-login', 'form-cadastro-loja', 'form-master-login', 'form-setup-admin'].forEach(id => {
         document.getElementById(id).classList.toggle('hidden', id !== formId);
       });
       document.getElementById('login-error').classList.add('hidden');
@@ -1479,6 +1544,46 @@
 
     document.getElementById('btn-voltar-login').addEventListener('click', function () {
       showAuthForm('form-login');
+    });
+
+    document.getElementById('btn-abrir-master').addEventListener('click', function () {
+      if (needsMasterSetup()) {
+        document.getElementById('setup-email').value = MASTER_EMAIL;
+        showAuthForm('form-setup-admin');
+      } else {
+        document.getElementById('master-email').value = MASTER_EMAIL;
+        document.getElementById('master-senha').value = '';
+        showAuthForm('form-master-login');
+      }
+    });
+
+    document.getElementById('btn-voltar-login-master').addEventListener('click', function () {
+      showAuthForm('form-login');
+    });
+
+    document.getElementById('btn-voltar-login-setup').addEventListener('click', function () {
+      showAuthForm('form-login');
+    });
+
+    // Login master: só o e-mail master fixo + senha master definida no
+    // primeiro acesso master. É a única forma de abrir o Painel Master.
+    document.getElementById('form-master-login').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const senhaInput = document.getElementById('master-senha').value;
+      const errBox = document.getElementById('login-error');
+      const errText = document.getElementById('login-error-text');
+      document.getElementById('login-info').classList.add('hidden');
+      const master = masterAccount();
+      if (!master || master.senha !== senhaInput) {
+        errText.textContent = 'Senha master incorreta.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      errBox.classList.add('hidden');
+      saveSession(master, true);
+      initAppAfterLogin();
+      navigateTo('master');
+      showToast(`Bem-vindo(a), ${master.nome}!`);
     });
 
     // Auto-cadastro: cada loja cria seu próprio login (perfil Gestor) como
@@ -1532,16 +1637,9 @@
     });
 
     function updateAuthScreen() {
-      const setup = needsAdminSetup();
-      showAuthForm(setup ? 'form-setup-admin' : 'form-login');
-      if (setup) {
-        const setupEmail = document.getElementById('setup-email');
-        setupEmail.value = MASTER_EMAIL;
-        setupEmail.readOnly = true;
-      }
-      if (setup) {
-        saveSession(null);
-      }
+      // Tela inicial é sempre o login de cliente (com Cadastrar e Acesso
+      // Master). O primeiro acesso master só abre pelo botão Acesso Master.
+      showAuthForm('form-login');
     }
 
     document.getElementById('form-setup-admin').addEventListener('submit', function (e) {
@@ -1560,15 +1658,18 @@
       errBox.classList.add('hidden');
       // Remove apenas os usuários padrão legados (credenciais expostas no
       // código antigo); mantém os demais usuários e todos os cadastros.
-      db.usuarios = db.usuarios.filter(u => u.id !== 'usr-master' && u.id !== 'usr-jcemp' && String(u.email || '').toLowerCase() !== email);
-      const admin = { id: 'usr-admin-' + Date.now(), nome, email, senha, role: 'ADMIN', ativo: true, statusAcesso: 'LIBERADO', criadoEm: new Date().toISOString() };
+      db.usuarios = db.usuarios.filter(u => u.id !== 'usr-master' && u.id !== 'usr-jcemp' && emailNormalizado(u.email) !== email);
+      // Nenhum cliente pode continuar como administrador/master.
+      db.usuarios.forEach(u => { if (u.role === 'ADMIN' || u.role === 'MASTER') u.role = 'GESTOR'; });
+      const admin = { id: 'usr-master-' + Date.now(), nome, email, senha, role: 'MASTER', ativo: true, statusAcesso: 'LIBERADO', criadoEm: new Date().toISOString() };
       db.usuarios.unshift(admin);
       db.adminSetupV2 = true;
       db.masterEmailV1 = true;
+      db.masterSeparateV1 = true;
       saveDB();
-      saveSession(admin);
-      updateAuthScreen();
+      saveSession(admin, true);
       initAppAfterLogin();
+      navigateTo('master');
       showToast(`Bem-vindo(a), ${admin.nome}!`);
     });
 
@@ -1577,6 +1678,7 @@
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('screen-login').classList.remove('hidden');
       document.getElementById('login-senha').value = '';
+      document.getElementById('master-senha').value = '';
       updateAuthScreen();
     }
 
@@ -1584,21 +1686,21 @@
       document.getElementById('screen-login').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
 
-      const roleLabel = currentUser.role === 'ADMIN' ? 'Administrador' : 'Gestor';
+      const roleLabel = isMasterSession() ? 'Master' : 'Gestor';
       document.getElementById('sidebar-user-name').textContent = currentUser.nome;
       document.getElementById('sidebar-user-badge').textContent = roleLabel;
       document.getElementById('mobile-user-role').textContent = `${currentUser.nome} (${roleLabel})`;
 
       applyRolePermissions();
 
-      if (currentUser.role === 'ADMIN') {
+      if (isMasterSession()) {
         setReportPreset('semanal');
       }
       navigateTo('dashboard');
     }
 
     function applyRolePermissions() {
-      const isGestor = currentUser && currentUser.role === 'GESTOR';
+      const isGestor = !isMasterSession();
 
       // 1. Menu Relatórios na Sidebar
       const navRelatorios = document.getElementById('nav-btn-relatorios');
@@ -1626,10 +1728,10 @@
         }
       }
 
-      // 4. Painel Master (só ADMIN)
+      // 4. Painel Master (só sessão master)
       const navMaster = document.getElementById('nav-btn-master');
       if (navMaster) {
-        navMaster.classList.toggle('hidden', !currentUser || currentUser.role !== 'ADMIN');
+        navMaster.classList.toggle('hidden', !isMasterSession());
       }
       atualizarBadgeMaster();
 
@@ -1648,13 +1750,13 @@
     }
 
     function navigateTo(view) {
-      const isGestor = currentUser && currentUser.role === 'GESTOR';
+      const isGestor = !isMasterSession();
       if (isGestor && view === 'relatorios') {
         showToast('Acesso restrito: Gestores não possuem permissão para visualizar relatórios.', 'warning');
         view = 'dashboard';
       }
-      if (view === 'master' && (!currentUser || currentUser.role !== 'ADMIN')) {
-        showToast('Acesso restrito: o Painel Master é exclusivo do administrador.', 'warning');
+      if (view === 'master' && !isMasterSession()) {
+        showToast('Acesso restrito: o Painel Master é exclusivo do Acesso Master.', 'warning');
         view = 'dashboard';
       }
 
@@ -1718,10 +1820,12 @@
       const usuariosAtuais = db.usuarios;
       const adminSetupV2 = db.adminSetupV2;
       const masterEmailV1 = db.masterEmailV1;
+      const masterSeparateV1 = db.masterSeparateV1;
       db = JSON.parse(JSON.stringify(DEFAULT_DB));
       db.usuarios = usuariosAtuais;
       db.adminSetupV2 = adminSetupV2;
       db.masterEmailV1 = masterEmailV1;
+      db.masterSeparateV1 = masterSeparateV1;
       saveDB();
       navigateTo(currentView);
       showToast('Dados de demonstração restaurados com sucesso!');
@@ -1783,7 +1887,7 @@
 
       // Ranking de Motoboys na Semana (apenas para Administrador)
       const rankingContainer = document.getElementById('ranking-motoboys');
-      if (currentUser && currentUser.role === 'GESTOR') {
+      if (!isMasterSession()) {
         rankingContainer.innerHTML = '';
       } else {
         const ranking = db.motoboys.map(m => {
@@ -2153,7 +2257,7 @@
     // 6. TELA 4: CENTRAL DE CADASTROS (5 ABAS)
     // =========================================================================
     function switchCadastroTab(tabName) {
-      if (currentUser && currentUser.role === 'GESTOR' && tabName === 'usuarios') {
+      if (!isMasterSession() && tabName === 'usuarios') {
         showToast('Acesso restrito: Gestores não têm permissão para gerenciar usuários.', 'warning');
         tabName = 'motoboys';
       }
@@ -2165,7 +2269,7 @@
 
       document.querySelectorAll('.cad-tab-btn').forEach(btn => {
         const key = btn.getAttribute('data-cad-tab');
-        if (currentUser && currentUser.role === 'GESTOR' && key === 'usuarios') return;
+        if (!isMasterSession() && key === 'usuarios') return;
         const active = key === tabName;
         btn.className = active
           ? 'cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2 bg-brand-600 text-white shadow-sm'
@@ -2247,16 +2351,16 @@
           <td class="py-3 px-4 font-semibold text-slate-800">${u.nome}</td>
           <td class="py-3 px-4 text-slate-600">${u.email}</td>
           <td class="py-3 px-4">
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${u.role === 'ADMIN' ? 'bg-brand-50 text-brand-700' : 'bg-blue-50 text-blue-700'}">
-              ${u.role === 'ADMIN' ? 'Administrador' : 'Gestor'}
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${u.role === 'MASTER' ? 'bg-slate-900 text-white' : 'bg-blue-50 text-blue-700'}">
+              ${u.role === 'MASTER' ? 'Master' : 'Gestor'}
             </span>
           </td>
           <td class="py-3 px-4 text-right">
-            ${u.id !== currentUser?.id ? `
+            ${u.role === 'MASTER' ? '<span class="text-xs text-slate-400">Master</span>' : (u.id !== currentUser?.id ? `
               <button onclick="removeEntity('usuarios', '${u.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold">
                 Excluir
               </button>
-            ` : '<span class="text-xs text-slate-400">Sessão atual</span>'}
+            ` : '<span class="text-xs text-slate-400">Sessão atual</span>')}
           </td>
         </tr>
       `).join('');
@@ -2341,12 +2445,16 @@
     // Submit Usuário (Gestor / Admin)
     document.getElementById('form-cad-usuario').addEventListener('submit', function (e) {
       e.preventDefault();
-      if (currentUser && currentUser.role === 'GESTOR') {
-        showToast('Acesso negado: Apenas Administradores podem cadastrar usuários.', 'error');
+      if (!isMasterSession()) {
+        showToast('Acesso negado: apenas o Acesso Master pode cadastrar usuários.', 'error');
         return;
       }
       const email = document.getElementById('usr-email').value.trim();
-      if (db.usuarios.some(u => u.email.toLowerCase() === email.toLowerCase())) {
+      if (emailNormalizado(email) === MASTER_EMAIL) {
+        showToast('Este e-mail é o Acesso Master e não pode ser cadastrado como cliente.', 'error');
+        return;
+      }
+      if (db.usuarios.some(u => emailNormalizado(u.email) === emailNormalizado(email))) {
         showToast('Já existe um usuário com este e-mail/código.', 'error');
         return;
       }
@@ -2355,7 +2463,7 @@
         nome: document.getElementById('usr-nome').value.trim(),
         email,
         senha: document.getElementById('usr-senha').value,
-        role: document.getElementById('usr-role').value,
+        role: 'GESTOR', // cliente/gestor nunca vira administrador/master
         ativo: true,
         statusAcesso: 'LIBERADO',
         criadoEm: new Date().toISOString()
@@ -2363,7 +2471,7 @@
       saveDB();
       this.reset();
       renderCadastrosView();
-      showToast('Gestor/Administrador cadastrado com sucesso!');
+      showToast('Gestor cadastrado com sucesso!');
     });
 
     // Submit Bairro e Taxa
@@ -2391,9 +2499,16 @@
     }
 
     function removeEntity(collection, id) {
-      if (currentUser && currentUser.role === 'GESTOR' && collection === 'usuarios') {
-        showToast('Acesso negado: Apenas Administradores podem excluir usuários.', 'error');
+      if (!isMasterSession() && collection === 'usuarios') {
+        showToast('Acesso negado: apenas o Acesso Master pode excluir usuários.', 'error');
         return;
+      }
+      if (collection === 'usuarios') {
+        const alvo = db.usuarios.find(item => item.id === id);
+        if (alvo && isMasterUser(alvo)) {
+          showToast('A conta master não pode ser excluída.', 'error');
+          return;
+        }
       }
       const idx = db[collection].findIndex(item => item.id === id);
       if (idx !== -1) {
@@ -2405,10 +2520,10 @@
     }
 
     // =========================================================================
-    // PAINEL MASTER: LIBERAÇÃO DE CLIENTES (SÓ ADMIN)
+    // PAINEL MASTER: LIBERAÇÃO DE CLIENTES (SÓ SESSÃO MASTER)
     // =========================================================================
     function renderMasterPanel() {
-      if (!currentUser || currentUser.role !== 'ADMIN') return;
+      if (!isMasterSession()) return;
       const statusLabel = { PENDENTE: 'Pendente', LIBERADO: 'Liberado', BLOQUEADO: 'Bloqueado' };
       const statusClass = {
         PENDENTE: 'bg-amber-50 text-amber-700',
@@ -2416,22 +2531,22 @@
         BLOQUEADO: 'bg-red-50 text-red-700'
       };
       const counts = { PENDENTE: 0, LIBERADO: 0, BLOQUEADO: 0 };
-      db.usuarios.forEach(u => { counts[getStatusAcesso(u)]++; });
+      db.usuarios.filter(u => !isMasterUser(u)).forEach(u => { counts[getStatusAcesso(u)]++; });
       document.getElementById('master-kpi-pendentes').textContent = counts.PENDENTE;
       document.getElementById('master-kpi-liberados').textContent = counts.LIBERADO;
       document.getElementById('master-kpi-bloqueados').textContent = counts.BLOQUEADO;
       atualizarBadgeMaster();
 
-      const clientes = [...db.usuarios].sort((a, b) => {
+      const clientes = db.usuarios.filter(u => !isMasterUser(u)).sort((a, b) => {
         const ordem = { PENDENTE: 0, LIBERADO: 1, BLOQUEADO: 2 };
         return ordem[getStatusAcesso(a)] - ordem[getStatusAcesso(b)];
       });
       document.getElementById('list-clientes-master').innerHTML = clientes.length ? clientes.map(u => {
         const status = getStatusAcesso(u);
         const qtdLojas = db.lojas.filter(l => l.criadoPorId === u.id).length;
-        const protegido = u.role === 'ADMIN' || u.id === currentUser.id;
+        const protegido = isMasterUser(u) || u.id === currentUser.id;
         const acoes = protegido
-          ? '<span class="text-xs text-slate-400">Administrador</span>'
+          ? '<span class="text-xs text-slate-400">Master</span>'
           : `
             ${status !== 'LIBERADO' ? `<button onclick="setClienteStatus('${u.id}', 'LIBERADO')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold">${status === 'PENDENTE' ? 'Liberar' : 'Ativar'}</button>` : ''}
             ${status !== 'BLOQUEADO' ? `<button onclick="setClienteStatus('${u.id}', 'BLOQUEADO')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold">${status === 'PENDENTE' ? 'Recusar/Bloquear' : 'Bloquear'}</button>` : ''}
@@ -2440,7 +2555,7 @@
           <tr class="hover:bg-slate-50">
             <td class="py-3 px-4">
               <span class="font-semibold text-slate-800">${escapeHtml(u.nome)}</span>
-              <span class="block text-xs text-slate-500">${u.role === 'ADMIN' ? 'Administrador' : (u.tipo === 'LOJA' ? 'Cliente / Loja' : 'Gestor')}</span>
+              <span class="block text-xs text-slate-500">${u.tipo === 'LOJA' ? 'Cliente / Loja' : 'Gestor'}</span>
             </td>
             <td class="py-3 px-4 text-slate-600">${escapeHtml(u.email)}</td>
             <td class="py-3 px-4 text-slate-600">${qtdLojas}/${MAX_LOJAS_POR_LOGIN}</td>
@@ -2455,12 +2570,12 @@
     }
 
     function setClienteStatus(id, novoStatus) {
-      if (!currentUser || currentUser.role !== 'ADMIN') {
-        showToast('Acesso negado: apenas o administrador pode liberar ou bloquear clientes.', 'error');
+      if (!isMasterSession()) {
+        showToast('Acesso negado: apenas o Acesso Master pode liberar ou bloquear clientes.', 'error');
         return;
       }
       const cliente = db.usuarios.find(u => u.id === id);
-      if (!cliente || cliente.role === 'ADMIN' || cliente.id === currentUser.id) return;
+      if (!cliente || isMasterUser(cliente) || cliente.id === currentUser.id) return;
       cliente.statusAcesso = novoStatus;
       cliente.ativo = novoStatus === 'LIBERADO';
       saveDB();
@@ -2472,12 +2587,12 @@
     }
 
     function excluirCliente(id) {
-      if (!currentUser || currentUser.role !== 'ADMIN') {
-        showToast('Acesso negado: apenas o administrador pode excluir acessos.', 'error');
+      if (!isMasterSession()) {
+        showToast('Acesso negado: apenas o Acesso Master pode excluir acessos.', 'error');
         return;
       }
       const cliente = db.usuarios.find(u => u.id === id);
-      if (!cliente || cliente.role === 'ADMIN' || cliente.id === currentUser.id) return;
+      if (!cliente || isMasterUser(cliente) || cliente.id === currentUser.id) return;
       if (!confirm(`Excluir o acesso de ${cliente.nome} (${cliente.email})? As lojas cadastradas serão mantidas.`)) return;
       db.usuarios = db.usuarios.filter(u => u.id !== id);
       saveDB();
@@ -2702,7 +2817,7 @@
     }
 
     function exportReportPDF() {
-      if (currentUser && currentUser.role === 'GESTOR') {
+      if (!isMasterSession()) {
         showToast('Acesso restrito: Gestores não possuem permissão para gerar relatórios.', 'error');
         return;
       }
@@ -2753,15 +2868,19 @@
       lucide.createIcons();
       if (currentUser) {
         const sessaoUser = db.usuarios.find(u => u.id === currentUser.id);
+        const eraSessaoMaster = currentUser.sessaoMaster === true;
         if (!sessaoUser || getStatusAcesso(sessaoUser) !== 'LIBERADO') {
           saveSession(null);
+        } else if (isMasterUser(sessaoUser) && !eraSessaoMaster) {
+          // Sessão antiga do master pelo login comum: exige entrar pelo
+          // botão Acesso Master para liberar o Painel Master.
+          saveSession(null);
         } else {
-          currentUser = { ...sessaoUser };
-          delete currentUser.senha;
+          saveSession(sessaoUser, eraSessaoMaster);
         }
       }
       updateAuthScreen();
-      if (currentUser && !needsAdminSetup()) {
+      if (currentUser) {
         initAppAfterLogin();
       }
     });
