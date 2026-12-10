@@ -375,6 +375,7 @@
         <!-- Menu de Navegação (Botões de Ação) -->
         <nav class="p-4 space-y-2">
           <button
+            id="nav-btn-dashboard"
             onclick="navigateTo('dashboard')"
             data-nav="dashboard"
             class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition text-left"
@@ -384,6 +385,7 @@
           </button>
 
           <button
+            id="nav-btn-despacho"
             onclick="navigateTo('despacho')"
             data-nav="despacho"
             class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition text-left"
@@ -393,6 +395,7 @@
           </button>
 
           <button
+            id="nav-btn-cadastros"
             onclick="navigateTo('cadastros')"
             data-nav="cadastros"
             class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition text-left"
@@ -419,7 +422,7 @@
             class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition text-left"
           >
             <i data-lucide="file-bar-chart-2" class="w-5 h-5"></i>
-            <span>Relatórios & PDF</span>
+            <span>Relatórios de Faturamento</span>
           </button>
         </nav>
       </div>
@@ -427,6 +430,7 @@
       <!-- Rodapé Sidebar: Reset Demo & Sair -->
       <div class="p-4 border-t border-slate-800 space-y-2">
         <button
+          id="btn-reset-demo"
           onclick="resetDemoData()"
           class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition"
           title="Restaura os dados iniciais de demonstração"
@@ -1064,6 +1068,7 @@
                   <th class="py-3 px-4">E-mail / Login</th>
                   <th class="py-3 px-4">Lojas</th>
                   <th class="py-3 px-4">Cadastro</th>
+                  <th class="py-3 px-4">Faturamento</th>
                   <th class="py-3 px-4">Status</th>
                   <th class="py-3 px-4 text-right">Ações</th>
                 </tr>
@@ -1313,6 +1318,31 @@
       if (database.usuarios.some(u => emailDe(u) === MASTER_EMAIL && u.senha)) {
         database.adminSetupV2 = true;
         database.masterEmailV1 = true;
+      }
+      // Correção 2026-12-10: o acesso master NÃO é o Junior. Se a conta
+      // master estiver em nome do Junior (efeito da migração que trocou o
+      // e-mail do admin antigo), ela volta a ser cliente/gestor com o
+      // e-mail dele, preservando senha, status e dados. Sem conta master,
+      // o Rogerio define nome e senha pelo botão Acesso Master.
+      if (database.masterOnlyRogerioV1 !== true) {
+        const masterJunior = database.usuarios.find(u =>
+          emailDe(u) === MASTER_EMAIL &&
+          String(u.nome || '').trim().toLowerCase() === 'junior');
+        if (masterJunior) {
+          const juniorJaExiste = database.usuarios.some(u =>
+            u !== masterJunior && emailDe(u) === 'jcemp@gmail.com');
+          if (juniorJaExiste) {
+            // Junior já tem conta própria: só corrige o nome do master.
+            masterJunior.nome = 'Rogerio Herculano';
+          } else {
+            masterJunior.email = 'jcemp@gmail.com';
+            masterJunior.role = 'GESTOR';
+            masterJunior.statusAcesso = 'LIBERADO';
+            masterJunior.ativo = true;
+            database.adminSetupV2 = false;
+          }
+        }
+        database.masterOnlyRogerioV1 = true;
       }
       database.masterSeparateV1 = true;
       return database;
@@ -1666,6 +1696,7 @@
       db.adminSetupV2 = true;
       db.masterEmailV1 = true;
       db.masterSeparateV1 = true;
+      db.masterOnlyRogerioV1 = true;
       saveDB();
       saveSession(admin, true);
       initAppAfterLogin();
@@ -1696,7 +1727,7 @@
       if (isMasterSession()) {
         setReportPreset('semanal');
       }
-      navigateTo('dashboard');
+      navigateTo(isMasterSession() ? 'master' : 'dashboard');
     }
 
     function applyRolePermissions() {
@@ -1735,7 +1766,14 @@
       }
       atualizarBadgeMaster();
 
-      // 5. Aba de Cadastro de Gestor e Admin
+      // 5. Sessão master é só administração de clientes: sem Dashboard,
+      // Despacho, Cadastros operacionais nem Restaurar Dados Demo.
+      ['nav-btn-dashboard', 'nav-btn-despacho', 'nav-btn-cadastros', 'btn-reset-demo'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', isMasterSession());
+      });
+
+      // 6. Aba de Cadastro de Gestor e Admin
       const cadTabUsuarios = document.getElementById('cad-tab-btn-usuarios');
       const tabUsuariosContent = document.getElementById('tab-usuarios');
       if (cadTabUsuarios) {
@@ -1759,6 +1797,9 @@
         showToast('Acesso restrito: o Painel Master é exclusivo do Acesso Master.', 'warning');
         view = 'dashboard';
       }
+      if (isMasterSession() && !['master', 'relatorios'].includes(view)) {
+        view = 'master';
+      }
 
       currentView = view;
       toggleMobileSidebar(false);
@@ -1772,13 +1813,14 @@
       // Atualiza estado ativo dos botões laterais
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const navKey = btn.getAttribute('data-nav');
-        if (isGestor && navKey === 'relatorios') return;
+        const estavaOculto = btn.classList.contains('hidden');
         const isActive = navKey === view;
         if (isActive) {
           btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-bold transition text-left bg-brand-600 text-white shadow-md shadow-brand-600/20';
         } else {
           btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition text-left text-slate-300 hover:bg-slate-800 hover:text-white';
         }
+        if (estavaOculto) btn.classList.add('hidden');
       });
 
       // Atualiza dados da tela aberta
@@ -1817,15 +1859,18 @@
     document.getElementById('btn-mobile-menu').addEventListener('click', () => toggleMobileSidebar(true));
 
     function resetDemoData() {
+      if (isMasterSession()) return;
       const usuariosAtuais = db.usuarios;
       const adminSetupV2 = db.adminSetupV2;
       const masterEmailV1 = db.masterEmailV1;
       const masterSeparateV1 = db.masterSeparateV1;
+      const masterOnlyRogerioV1 = db.masterOnlyRogerioV1;
       db = JSON.parse(JSON.stringify(DEFAULT_DB));
       db.usuarios = usuariosAtuais;
       db.adminSetupV2 = adminSetupV2;
       db.masterEmailV1 = masterEmailV1;
       db.masterSeparateV1 = masterSeparateV1;
+      db.masterOnlyRogerioV1 = masterOnlyRogerioV1;
       saveDB();
       navigateTo(currentView);
       showToast('Dados de demonstração restaurados com sucesso!');
@@ -2543,7 +2588,12 @@
       });
       document.getElementById('list-clientes-master').innerHTML = clientes.length ? clientes.map(u => {
         const status = getStatusAcesso(u);
-        const qtdLojas = db.lojas.filter(l => l.criadoPorId === u.id).length;
+        const lojasCliente = db.lojas.filter(l => l.criadoPorId === u.id);
+        const qtdLojas = lojasCliente.length;
+        const idsLojasCliente = new Set(lojasCliente.map(l => l.id));
+        const faturamento = (db.pedidos || [])
+          .filter(p => idsLojasCliente.has(p.lojaId) && getNormalizedStatus(p.status) !== 'CANCELADO')
+          .reduce((acc, p) => acc + Number(p.valorTaxa || 0), 0);
         const protegido = isMasterUser(u) || u.id === currentUser.id;
         const acoes = protegido
           ? '<span class="text-xs text-slate-400">Master</span>'
@@ -2560,12 +2610,13 @@
             <td class="py-3 px-4 text-slate-600">${escapeHtml(u.email)}</td>
             <td class="py-3 px-4 text-slate-600">${qtdLojas}/${MAX_LOJAS_POR_LOGIN}</td>
             <td class="py-3 px-4 text-slate-600">${u.criadoEm ? formatDateOnly(u.criadoEm) : '—'}</td>
+            <td class="py-3 px-4 font-semibold text-emerald-700">${formatBRL(faturamento)}</td>
             <td class="py-3 px-4">
               <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusClass[status]}">${statusLabel[status]}</span>
             </td>
             <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">${acoes}</td>
           </tr>`;
-      }).join('') : '<tr><td colspan="6" class="py-6 px-4 text-center text-slate-500">Nenhum cliente cadastrado ainda.</td></tr>';
+      }).join('') : '<tr><td colspan="7" class="py-6 px-4 text-center text-slate-500">Nenhum cliente cadastrado ainda.</td></tr>';
       lucide.createIcons();
     }
 
@@ -2870,6 +2921,10 @@
         const sessaoUser = db.usuarios.find(u => u.id === currentUser.id);
         const eraSessaoMaster = currentUser.sessaoMaster === true;
         if (!sessaoUser || getStatusAcesso(sessaoUser) !== 'LIBERADO') {
+          saveSession(null);
+        } else if (eraSessaoMaster && !isMasterUser(sessaoUser)) {
+          // Sessão antiga dizendo "Master" para quem não é o master
+          // (ex.: Junior): encerra e volta à tela de login.
           saveSession(null);
         } else if (isMasterUser(sessaoUser) && !eraSessaoMaster) {
           // Sessão antiga do master pelo login comum: exige entrar pelo
