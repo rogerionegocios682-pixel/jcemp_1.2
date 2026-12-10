@@ -789,7 +789,7 @@
       <section id="view-cadastros" class="hidden space-y-6">
         <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
           <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Central de Cadastros</h1>
-          <p class="text-sm text-slate-500 mt-0.5">Gerencie motoboys, empresas, lojas, gestores/administradores e taxas por bairro.</p>
+          <p class="text-sm text-slate-500 mt-0.5">Gerencie os motoboys, empresas, lojas e taxas por bairro das suas lojas.</p>
 
           <!-- Abas de Navegação -->
           <div class="flex flex-wrap gap-2 mt-6 pt-4 border-t border-slate-100">
@@ -969,7 +969,7 @@
               <div>
                 <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Perfil de Acesso *</label>
                 <select id="usr-role" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
-                  <option value="GESTOR">Gestor Operacional</option>
+                  <option value="ADMIN_LOJA">Admin de Loja</option>
                 </select>
               </div>
               <button type="submit" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm transition">
@@ -1043,10 +1043,10 @@
       <section id="view-master" class="hidden space-y-6">
         <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
           <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Painel Master</h1>
-          <p class="text-sm text-slate-500 mt-0.5">Administrador: Rogerio Herculano. Visão geral dos clientes cadastrados: libere, desative ou exclua acessos. Novos cadastros entram como pendentes e só acessam após a sua liberação.</p>
+          <p class="text-sm text-slate-500 mt-0.5">Administrador: Rogerio Herculano. Sistema multi-usuários: você ativa/desativa os logins dos admins de loja. Novos cadastros entram como pendentes e só acessam após a sua ativação.</p>
           <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mt-5">
             <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
-              <p class="text-xs font-semibold text-slate-600 uppercase">Total de clientes</p>
+              <p class="text-xs font-semibold text-slate-600 uppercase">Admins de loja</p>
               <p id="master-kpi-total" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
             </div>
             <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
@@ -1074,13 +1074,13 @@
 
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
           <div class="p-5 border-b border-slate-100">
-            <h2 class="text-lg font-bold text-slate-900">Clientes Cadastrados</h2>
+            <h2 class="text-lg font-bold text-slate-900">Admins de Loja Cadastrados</h2>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
               <thead>
                 <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
-                  <th class="py-3 px-4">Cliente</th>
+                  <th class="py-3 px-4">Admin de loja</th>
                   <th class="py-3 px-4">E-mail / Login</th>
                   <th class="py-3 px-4">Lojas</th>
                   <th class="py-3 px-4">Cadastro</th>
@@ -1368,6 +1368,39 @@
         if (emailDe(u) === MASTER_EMAIL) u.nome = MASTER_NAME;
       });
       database.masterSeparateV1 = true;
+      // Multi-usuários: cada login de loja é um ADMIN_LOJA (dono das suas
+      // lojas, até 4). O master ativa/desativa esses admins. Registros
+      // antigos sem dono são migrados uma única vez para o admin de loja
+      // já existente (preferindo um liberado), sem apagar nada.
+      ['empresas', 'lojas', 'motoboys', 'bairros', 'pedidos'].forEach(k => {
+        if (!Array.isArray(database[k])) database[k] = [];
+      });
+      const adminsLoja = database.usuarios.filter(u => emailDe(u) !== MASTER_EMAIL);
+      adminsLoja.forEach(u => { u.role = 'ADMIN_LOJA'; if (!u.tipo) u.tipo = 'LOJA'; });
+      database.lojas.forEach(l => {
+        if (!l.donoId && l.criadoPorId) l.donoId = l.criadoPorId;
+        if (l.donoId && !l.criadoPorId) l.criadoPorId = l.donoId;
+      });
+      const donoDaLoja = lojaId => {
+        const loja = database.lojas.find(l => l.id === lojaId);
+        return loja ? (loja.donoId || loja.criadoPorId || null) : null;
+      };
+      database.empresas.forEach(e => {
+        if (!e.donoId) {
+          const loja = database.lojas.find(l => l.empresaId === e.id && (l.donoId || l.criadoPorId));
+          if (loja) e.donoId = loja.donoId || loja.criadoPorId;
+        }
+      });
+      database.pedidos.forEach(ped => { if (!ped.donoId) ped.donoId = donoDaLoja(ped.lojaId); });
+      if (database.multiUsuariosV1 !== true) {
+        const adminExistente = adminsLoja.find(u => u.statusAcesso === 'LIBERADO') || adminsLoja[0] || null;
+        if (adminExistente) {
+          ['empresas', 'lojas', 'motoboys', 'bairros', 'pedidos'].forEach(k =>
+            database[k].forEach(r => { if (!r.donoId) r.donoId = adminExistente.id; }));
+          database.lojas.forEach(l => { if (!l.criadoPorId) l.criadoPorId = l.donoId; });
+        }
+        database.multiUsuariosV1 = true;
+      }
       return database;
     }
 
@@ -1452,13 +1485,27 @@
       badge.classList.toggle('hidden', pendentes === 0);
     }
 
-    // Lojas novas guardam o login que as cadastrou (criadoPorId). Lojas
-    // antigas sem dono são preservadas e contam apenas para o administrador,
-    // para um novo login de loja começar com seu próprio limite de 4.
+    // Isolamento multi-usuários: cada admin de loja só enxerga os
+    // registros com o seu donoId. A sessão master é só painel
+    // administrativo (e relatórios de faturamento de todos).
+    function donoIdAtual() {
+      return currentUser && !isMasterSession() ? currentUser.id : null;
+    }
+    function pertenceAoLoginAtual(registro) {
+      const dono = donoIdAtual();
+      return !!registro && !!dono && (registro.donoId === dono || registro.criadoPorId === dono);
+    }
+    function registrosVisiveis(colecao) {
+      const lista = Array.isArray(db[colecao]) ? db[colecao] : [];
+      return isMasterSession() ? lista : lista.filter(pertenceAoLoginAtual);
+    }
+    function lojasVisiveis() { return registrosVisiveis('lojas'); }
+    function empresasVisiveis() { return registrosVisiveis('empresas'); }
+    function motoboysVisiveis() { return registrosVisiveis('motoboys'); }
+    function bairrosVisiveis() { return registrosVisiveis('bairros'); }
+    function pedidosVisiveis() { return registrosVisiveis('pedidos'); }
     function lojasDoLoginAtual() {
-      const lojas = Array.isArray(db.lojas) ? db.lojas : [];
-      if (!currentUser || !currentUser.id) return lojas;
-      return lojas.filter(l => l.criadoPorId === currentUser.id || (!l.criadoPorId && isMasterSession()));
+      return lojasVisiveis();
     }
 
     function atualizarContadorLojas() {
@@ -1562,12 +1609,12 @@
       }
       const statusAcesso = getStatusAcesso(user);
       if (statusAcesso === 'PENDENTE') {
-        errText.textContent = 'Seu cadastro está pendente de liberação pelo administrador. Aguarde a liberação para entrar.';
+        errText.textContent = 'Seu cadastro está pendente de ativação pelo login master. Aguarde a ativação para entrar.';
         errBox.classList.remove('hidden');
         return;
       }
       if (statusAcesso !== 'LIBERADO') {
-        errText.textContent = 'Seu acesso foi bloqueado pelo administrador. Entre em contato para reativar.';
+        errText.textContent = 'Seu acesso de admin de loja foi desativado pelo login master. Entre em contato para reativar.';
         errBox.classList.remove('hidden');
         return;
       }
@@ -1640,8 +1687,8 @@
       showToast(`Bem-vindo(a), ${master.nome}!`);
     });
 
-    // Auto-cadastro: cada loja cria seu próprio login (perfil Gestor) como
-    // PENDENTE; só entra após liberação no Painel Master. A primeira loja
+    // Auto-cadastro: cada loja cria seu login de admin de loja como
+    // PENDENTE; só entra após ativação pelo master. A primeira loja
     // já fica cadastrada, contando no limite de 4/login.
     document.getElementById('form-cadastro-loja').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -1671,8 +1718,8 @@
       errBox.classList.add('hidden');
 
       const agora = Date.now();
-      const user = { id: 'usr-loja-' + agora, nome: nomeLoja, email, senha, role: 'GESTOR', tipo: 'LOJA', ativo: false, statusAcesso: 'PENDENTE', criadoEm: new Date(agora).toISOString() };
-      const empresa = { id: 'emp-' + agora, nome: nomeLoja, cnpj: '' };
+      const user = { id: 'usr-loja-' + agora, nome: nomeLoja, email, senha, role: 'ADMIN_LOJA', tipo: 'LOJA', ativo: false, statusAcesso: 'PENDENTE', criadoEm: new Date(agora).toISOString() };
+      const empresa = { id: 'emp-' + agora, nome: nomeLoja, cnpj: '', donoId: user.id };
       db.usuarios.push(user);
       db.empresas.push(empresa);
       db.lojas.push({
@@ -1680,13 +1727,14 @@
         nome: nomeLoja,
         empresaId: empresa.id,
         telefone,
-        criadoPorId: user.id
+        criadoPorId: user.id,
+        donoId: user.id
       });
       saveDB();
       this.reset();
       showAuthForm('form-login');
       document.getElementById('login-email').value = email;
-      document.getElementById('login-info-text').textContent = 'Cadastro recebido! Seu acesso está pendente de liberação pelo administrador. Você poderá entrar assim que for liberado.';
+      document.getElementById('login-info-text').textContent = 'Cadastro recebido! Seu acesso de admin de loja está pendente de ativação pelo login master. Você poderá entrar assim que for ativado.';
       document.getElementById('login-info').classList.remove('hidden');
     });
 
@@ -1714,7 +1762,7 @@
       // código antigo); mantém os demais usuários e todos os cadastros.
       db.usuarios = db.usuarios.filter(u => u.id !== 'usr-master' && u.id !== 'usr-jcemp' && emailNormalizado(u.email) !== email);
       // Nenhum cliente pode continuar como administrador/master.
-      db.usuarios.forEach(u => { if (u.role === 'ADMIN' || u.role === 'MASTER') u.role = 'GESTOR'; });
+      db.usuarios.forEach(u => { if (u.role === 'ADMIN' || u.role === 'MASTER') u.role = 'ADMIN_LOJA'; });
       const admin = { id: 'usr-master-' + Date.now(), nome, email, senha, role: 'MASTER', ativo: true, statusAcesso: 'LIBERADO', criadoEm: new Date().toISOString() };
       db.usuarios.unshift(admin);
       db.adminSetupV2 = true;
@@ -1742,7 +1790,7 @@
       document.getElementById('app-shell').classList.remove('hidden');
 
       if (isMasterSession()) currentUser.nome = MASTER_NAME;
-      const roleLabel = isMasterSession() ? 'Master' : 'Gestor';
+      const roleLabel = isMasterSession() ? 'Master' : 'Admin da Loja';
       document.getElementById('sidebar-user-name').textContent = currentUser.nome;
       document.getElementById('sidebar-user-badge').textContent = roleLabel;
       document.getElementById('mobile-user-role').textContent = `${currentUser.nome} (${roleLabel})`;
@@ -1758,30 +1806,20 @@
     function applyRolePermissions() {
       const isGestor = !isMasterSession();
 
-      // 1. Menu Relatórios na Sidebar
+      // 1. Relatórios: admin de loja vê só os dele; master vê o
+      // faturamento de todos. Menu e atalho visíveis para os dois.
       const navRelatorios = document.getElementById('nav-btn-relatorios');
-      if (navRelatorios) {
-        navRelatorios.classList.toggle('hidden', isGestor);
-      }
-
-      // 2. Botão de atalho Relatórios no Dashboard
+      if (navRelatorios) navRelatorios.classList.remove('hidden');
       const dashBtnRelatorios = document.getElementById('dash-btn-relatorios');
-      if (dashBtnRelatorios) {
-        dashBtnRelatorios.classList.toggle('hidden', isGestor);
-      }
+      if (dashBtnRelatorios) dashBtnRelatorios.classList.remove('hidden');
 
-      // 3. Card Ranking de Motoboys no Dashboard e ajuste de largura do gráfico semanal
+      // 3. Ranking de motoboys do próprio admin de loja
       const rankingCard = document.getElementById('dashboard-ranking-card');
       const semanalCard = document.getElementById('dashboard-chart-semanal-card');
       if (rankingCard && semanalCard) {
-        rankingCard.classList.toggle('hidden', isGestor);
-        if (isGestor) {
-          semanalCard.classList.remove('lg:col-span-2');
-          semanalCard.classList.add('lg:col-span-3');
-        } else {
-          semanalCard.classList.remove('lg:col-span-3');
-          semanalCard.classList.add('lg:col-span-2');
-        }
+        rankingCard.classList.remove('hidden');
+        semanalCard.classList.remove('lg:col-span-3');
+        semanalCard.classList.add('lg:col-span-2');
       }
 
       // 4. Painel Master (só sessão master)
@@ -1814,10 +1852,6 @@
 
     function navigateTo(view) {
       const isGestor = !isMasterSession();
-      if (isGestor && view === 'relatorios') {
-        showToast('Acesso restrito: Gestores não possuem permissão para visualizar relatórios.', 'warning');
-        view = 'dashboard';
-      }
       if (view === 'master' && !isMasterSession()) {
         showToast('Acesso restrito: o Painel Master é exclusivo do Acesso Master.', 'warning');
         view = 'dashboard';
@@ -1859,7 +1893,7 @@
         }
       }
       if (view === 'master') renderMasterPanel();
-      if (view === 'relatorios' && !isGestor) renderReport();
+      if (view === 'relatorios') renderReport();
 
       lucide.createIcons();
     }
@@ -1884,18 +1918,20 @@
     document.getElementById('btn-mobile-menu').addEventListener('click', () => toggleMobileSidebar(true));
 
     function resetDemoData() {
-      if (isMasterSession()) return;
-      const usuariosAtuais = db.usuarios;
-      const adminSetupV2 = db.adminSetupV2;
-      const masterEmailV1 = db.masterEmailV1;
-      const masterSeparateV1 = db.masterSeparateV1;
-      const masterOnlyRogerioV1 = db.masterOnlyRogerioV1;
-      db = JSON.parse(JSON.stringify(DEFAULT_DB));
-      db.usuarios = usuariosAtuais;
-      db.adminSetupV2 = adminSetupV2;
-      db.masterEmailV1 = masterEmailV1;
-      db.masterSeparateV1 = masterSeparateV1;
-      db.masterOnlyRogerioV1 = masterOnlyRogerioV1;
+      if (isMasterSession() || !currentUser) return;
+      // Multi-usuários: restaurar demo substitui só os registros do
+      // admin de loja logado, sem apagar os de outros admins.
+      const demo = JSON.parse(JSON.stringify(DEFAULT_DB));
+      const sufixo = '-' + currentUser.id;
+      const remapear = id => id + sufixo;
+      ['empresas', 'lojas', 'motoboys', 'bairros', 'pedidos'].forEach(k => {
+        db[k] = (db[k] || []).filter(r => !pertenceAoLoginAtual(r));
+      });
+      demo.empresas.forEach(e => db.empresas.push({ ...e, id: remapear(e.id), donoId: currentUser.id }));
+      demo.lojas.forEach(l => db.lojas.push({ ...l, id: remapear(l.id), empresaId: remapear(l.empresaId), criadoPorId: currentUser.id, donoId: currentUser.id }));
+      demo.motoboys.forEach(m => db.motoboys.push({ ...m, id: remapear(m.id), donoId: currentUser.id }));
+      demo.bairros.forEach(b => db.bairros.push({ ...b, id: remapear(b.id), donoId: currentUser.id }));
+      demo.pedidos.forEach(ped => db.pedidos.push({ ...ped, id: remapear(ped.id), lojaId: remapear(ped.lojaId), bairroId: remapear(ped.bairroId), motoboyId: remapear(ped.motoboyId), donoId: currentUser.id }));
       saveDB();
       navigateTo(currentView);
       showToast('Dados de demonstração restaurados com sucesso!');
@@ -1911,12 +1947,12 @@
       sevenDaysAgo.setDate(now.getDate() - 6);
       sevenDaysAgo.setHours(0, 0, 0, 0);
 
-      const pedidosHoje = db.pedidos.filter(p => new Date(p.despachadoEm).toDateString() === todayStr);
-      const pedidosSemana = db.pedidos.filter(p => new Date(p.despachadoEm) >= sevenDaysAgo);
+      const pedidosHoje = pedidosVisiveis().filter(p => new Date(p.despachadoEm).toDateString() === todayStr);
+      const pedidosSemana = pedidosVisiveis().filter(p => new Date(p.despachadoEm) >= sevenDaysAgo);
       const faturamentoSemana = pedidosSemana
         .filter(p => p.status !== 'CANCELADO')
         .reduce((acc, p) => acc + Number(p.valorTaxa || 0), 0);
-      const motoboysAtivos = db.motoboys.filter(m => m.ativo).length;
+      const motoboysAtivos = motoboysVisiveis().filter(m => m.ativo).length;
 
       document.getElementById('kpi-pedidos-hoje').textContent = pedidosHoje.length;
       document.getElementById('kpi-pedidos-semana').textContent = pedidosSemana.length;
@@ -1931,7 +1967,7 @@
       for (let i = 6; i >= 0; i--) {
         const d = new Date();
         d.setDate(now.getDate() - i);
-        const count = db.pedidos.filter(p => new Date(p.despachadoEm).toDateString() === d.toDateString()).length;
+        const count = pedidosVisiveis().filter(p => new Date(p.despachadoEm).toDateString() === d.toDateString()).length;
         daysData.push({
           label: `${diasSemanaNomes[d.getDay()]} ${String(d.getDate()).padStart(2, '0')}`,
           count
@@ -1955,12 +1991,10 @@
         `;
       }).join('');
 
-      // Ranking de Motoboys na Semana (apenas para Administrador)
+      // Ranking de Motoboys na Semana (só os do admin de loja logado)
       const rankingContainer = document.getElementById('ranking-motoboys');
-      if (!isMasterSession()) {
-        rankingContainer.innerHTML = '';
-      } else {
-        const ranking = db.motoboys.map(m => {
+      {
+        const ranking = motoboysVisiveis().map(m => {
           const corridas = pedidosSemana.filter(p => p.motoboyId === m.id && p.status !== 'CANCELADO');
           const total = corridas.reduce((acc, p) => acc + (m.valorCorrida ? Number(m.valorCorrida) : Number(p.valorTaxa)), 0);
           return { ...m, qtd: corridas.length, total };
@@ -1987,15 +2021,15 @@
 
       // Tabela de Resumo Semanal (Últimos 6 pedidos)
       const tbody = document.getElementById('dashboard-recent-table');
-      const recent = [...db.pedidos]
+      const recent = [...pedidosVisiveis()]
         .sort((a, b) => new Date(b.despachadoEm) - new Date(a.despachadoEm))
         .slice(0, 6);
 
       tbody.innerHTML = recent.length === 0
         ? '<tr><td colspan="7" class="py-8 text-center text-slate-400">Nenhum pedido despachado ainda.</td></tr>'
         : recent.map(p => {
-          const loja = db.lojas.find(l => l.id === p.lojaId);
-          const motoboy = db.motoboys.find(m => m.id === p.motoboyId);
+          const loja = lojasVisiveis().find(l => l.id === p.lojaId);
+          const motoboy = motoboysVisiveis().find(m => m.id === p.motoboyId);
 
           return `
             <tr class="hover:bg-slate-50/80 transition">
@@ -2021,20 +2055,20 @@
     function renderDespachoView() {
       // Popula Lojas
       const selectLoja = document.getElementById('desp-loja');
-      selectLoja.innerHTML = db.lojas.length
-        ? db.lojas.map(l => `<option value="${l.id}">${l.nome}</option>`).join('')
+      selectLoja.innerHTML = lojasVisiveis().length
+        ? lojasVisiveis().map(l => `<option value="${l.id}">${l.nome}</option>`).join('')
         : '<option value="">Cadastre uma loja primeiro</option>';
 
       // Popula Bairros
       const selectBairro = document.getElementById('desp-bairro');
-      selectBairro.innerHTML = db.bairros.length
-        ? db.bairros.map(b => `<option value="${b.id}" data-taxa="${b.taxa}">${b.nome} (${formatBRL(b.taxa)})</option>`).join('')
+      selectBairro.innerHTML = bairrosVisiveis().length
+        ? bairrosVisiveis().map(b => `<option value="${b.id}" data-taxa="${b.taxa}">${b.nome} (${formatBRL(b.taxa)})</option>`).join('')
         : '<option value="">Cadastre um bairro primeiro</option>';
       updateTaxaPreview();
 
       // Popula Motoboys Ativos
       const selectMotoboy = document.getElementById('desp-motoboy');
-      const ativos = db.motoboys.filter(m => m.ativo);
+      const ativos = motoboysVisiveis().filter(m => m.ativo);
       selectMotoboy.innerHTML = ativos.length
         ? ativos.map(m => `<option value="${m.id}">${m.nome} (${m.placa})</option>`).join('')
         : '<option value="">Nenhum motoboy ativo</option>';
@@ -2044,7 +2078,7 @@
 
     function updateTaxaPreview() {
       const selectBairro = document.getElementById('desp-bairro');
-      const bairro = db.bairros.find(b => b.id === selectBairro.value);
+      const bairro = bairrosVisiveis().find(b => b.id === selectBairro.value);
       document.getElementById('desp-taxa-preview').textContent = formatBRL(bairro ? bairro.taxa : 0);
     }
 
@@ -2067,7 +2101,7 @@
         return;
       }
 
-      const duplicado = db.pedidos.find(p => p.numeroPedido.trim().toLowerCase() === val);
+      const duplicado = pedidosVisiveis().find(p => p.numeroPedido.trim().toLowerCase() === val);
       if (duplicado) {
         this.classList.add('border-red-500', 'bg-red-50/40');
         this.classList.remove('border-emerald-500');
@@ -2098,7 +2132,7 @@
       const motoboyId = document.getElementById('desp-motoboy').value;
 
       // Bloqueio rígido de duplicidade no envio
-      const existe = db.pedidos.find(
+      const existe = pedidosVisiveis().find(
         p => p.numeroPedido.trim().toLowerCase() === numeroPedido.toLowerCase()
       );
       if (existe) {
@@ -2110,12 +2144,13 @@
         return;
       }
 
-      if (!lojaId || !bairroId || !motoboyId) {
-        showToast('Verifique se há Loja, Bairro e Motoboy ativo cadastrados.', 'warning');
+      const lojaDoPedido = lojasVisiveis().find(l => l.id === lojaId);
+      const bairro = bairrosVisiveis().find(b => b.id === bairroId);
+      const motoboyDoPedido = motoboysVisiveis().find(m => m.id === motoboyId && m.ativo);
+      if (!lojaDoPedido || !bairro || !motoboyDoPedido) {
+        showToast('Verifique se há Loja, Bairro e Motoboy ativo cadastrados nas suas lojas.', 'warning');
         return;
       }
-
-      const bairro = db.bairros.find(b => b.id === bairroId);
 
       const novoPedido = {
         id: 'ped-' + Date.now(),
@@ -2129,7 +2164,8 @@
         motoboyId,
         status: 'EM_ROTA',
         motivoCancelamento: '',
-        despachadoEm: new Date().toISOString()
+        despachadoEm: new Date().toISOString(),
+        donoId: currentUser.id
       };
 
       db.pedidos.unshift(novoPedido);
@@ -2153,7 +2189,7 @@
       const term = document.getElementById('search-pedidos').value.trim().toLowerCase();
       const tbody = document.getElementById('despacho-table-body');
 
-      const filtered = [...db.pedidos]
+      const filtered = [...pedidosVisiveis()]
         .sort((a, b) => new Date(b.despachadoEm) - new Date(a.despachadoEm))
         .filter(p => {
           if (!term) return true;
@@ -2168,9 +2204,9 @@
       tbody.innerHTML = filtered.length === 0
         ? '<tr><td colspan="9" class="py-8 text-center text-slate-400">Nenhum pedido encontrado.</td></tr>'
         : filtered.map(p => {
-          const loja = db.lojas.find(l => l.id === p.lojaId);
-          const motoboy = db.motoboys.find(m => m.id === p.motoboyId);
-          const bairro = db.bairros.find(b => b.id === p.bairroId);
+          const loja = lojasVisiveis().find(l => l.id === p.lojaId);
+          const motoboy = motoboysVisiveis().find(m => m.id === p.motoboyId);
+          const bairro = bairrosVisiveis().find(b => b.id === p.bairroId);
 
           return `
             <tr class="hover:bg-slate-50/80 transition">
@@ -2259,7 +2295,7 @@
     }
 
     function updatePedidoStatus(id, newStatus) {
-      const p = db.pedidos.find(item => item.id === id);
+      const p = pedidosVisiveis().find(item => item.id === id);
       if (!p) return;
       p.status = newStatus;
       if (newStatus !== 'CANCELADO') {
@@ -2273,7 +2309,7 @@
     }
 
     function openCancelModal(id) {
-      const p = db.pedidos.find(item => item.id === id);
+      const p = pedidosVisiveis().find(item => item.id === id);
       if (!p) return;
       document.getElementById('cancel-pedido-id').value = p.id;
       document.getElementById('cancel-pedido-label').textContent = `#${p.numeroPedido} (${p.codigoPedido})`;
@@ -2299,7 +2335,7 @@
         showToast('Por favor, informe o motivo do cancelamento.', 'warning');
         return;
       }
-      const p = db.pedidos.find(item => item.id === id);
+      const p = pedidosVisiveis().find(item => item.id === id);
       if (p) {
         p.status = 'CANCELADO';
         p.motivoCancelamento = motivo;
@@ -2313,7 +2349,7 @@
     });
 
     function deletePedido(id) {
-      const idx = db.pedidos.findIndex(item => item.id === id);
+      const idx = db.pedidos.findIndex(item => item.id === id && pertenceAoLoginAtual(item));
       if (idx !== -1) {
         const num = db.pedidos[idx].numeroPedido;
         db.pedidos.splice(idx, 1);
@@ -2328,7 +2364,7 @@
     // =========================================================================
     function switchCadastroTab(tabName) {
       if (!isMasterSession() && tabName === 'usuarios') {
-        showToast('Acesso restrito: Gestores não têm permissão para gerenciar usuários.', 'warning');
+        showToast('Acesso restrito: admins de loja não gerenciam usuários. Quem ativa/desativa admins é o login master.', 'warning');
         tabName = 'motoboys';
       }
 
@@ -2352,7 +2388,7 @@
 
     function renderCadastrosView() {
       // 1. Lista Motoboys
-      document.getElementById('list-motoboys').innerHTML = db.motoboys.map(m => `
+      document.getElementById('list-motoboys').innerHTML = motoboysVisiveis().map(m => `
         <tr class="hover:bg-slate-50">
           <td class="py-3 px-4 font-semibold text-slate-800">${m.nome}</td>
           <td class="py-3 px-4 text-slate-600">${m.telefone}</td>
@@ -2377,8 +2413,8 @@
       `).join('');
 
       // 2. Lista Empresas
-      document.getElementById('list-empresas').innerHTML = db.empresas.map(e => {
-        const qtdLojas = db.lojas.filter(l => l.empresaId === e.id).length;
+      document.getElementById('list-empresas').innerHTML = empresasVisiveis().map(e => {
+        const qtdLojas = lojasVisiveis().filter(l => l.empresaId === e.id).length;
         return `
           <tr class="hover:bg-slate-50">
             <td class="py-3 px-4 font-semibold text-slate-800">${e.nome}</td>
@@ -2395,12 +2431,12 @@
 
       // 3. Select de Empresas no form Loja + Lista Lojas
       atualizarContadorLojas();
-      document.getElementById('loj-empresa').innerHTML = db.empresas.map(e =>
+      document.getElementById('loj-empresa').innerHTML = empresasVisiveis().map(e =>
         `<option value="${e.id}">${e.nome}</option>`
       ).join('');
 
-      document.getElementById('list-lojas').innerHTML = db.lojas.map(l => {
-        const emp = db.empresas.find(e => e.id === l.empresaId);
+      document.getElementById('list-lojas').innerHTML = lojasVisiveis().map(l => {
+        const emp = empresasVisiveis().find(e => e.id === l.empresaId);
         return `
           <tr class="hover:bg-slate-50">
             <td class="py-3 px-4 font-semibold text-slate-800">${l.nome}</td>
@@ -2415,14 +2451,14 @@
         `;
       }).join('');
 
-      // 4. Lista Usuários (Gestor e Admin)
-      document.getElementById('list-usuarios').innerHTML = db.usuarios.map(u => `
+      // 4. Lista Usuários (só sessão master; admin de loja não vê outros logins)
+      document.getElementById('list-usuarios').innerHTML = (isMasterSession() ? db.usuarios : []).map(u => `
         <tr class="hover:bg-slate-50">
           <td class="py-3 px-4 font-semibold text-slate-800">${u.nome}</td>
           <td class="py-3 px-4 text-slate-600">${u.email}</td>
           <td class="py-3 px-4">
             <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${u.role === 'MASTER' ? 'bg-slate-900 text-white' : 'bg-blue-50 text-blue-700'}">
-              ${u.role === 'MASTER' ? 'Master' : 'Gestor'}
+              ${u.role === 'MASTER' ? 'Master' : 'Admin da Loja'}
             </span>
           </td>
           <td class="py-3 px-4 text-right">
@@ -2436,7 +2472,7 @@
       `).join('');
 
       // 5. Lista Bairros e Taxas
-      document.getElementById('list-bairros').innerHTML = db.bairros.map(b => `
+      document.getElementById('list-bairros').innerHTML = bairrosVisiveis().map(b => `
         <tr class="hover:bg-slate-50">
           <td class="py-3 px-4 font-semibold text-slate-800">${b.nome}</td>
           <td class="py-3 px-4 font-bold text-emerald-700">${formatBRL(b.taxa)}</td>
@@ -2464,7 +2500,8 @@
         telefone: document.getElementById('mot-telefone').value.trim(),
         placa: document.getElementById('mot-placa').value.trim().toUpperCase(),
         valorCorrida: valorRaw !== '' ? parseFloat(valorRaw) : null,
-        ativo: true
+        ativo: true,
+        donoId: currentUser.id
       });
       saveDB();
       this.reset();
@@ -2478,7 +2515,8 @@
       db.empresas.push({
         id: 'emp-' + Date.now(),
         nome: document.getElementById('emp-nome').value.trim(),
-        cnpj: document.getElementById('emp-cnpj').value.trim()
+        cnpj: document.getElementById('emp-cnpj').value.trim(),
+        donoId: currentUser.id
       });
       saveDB();
       this.reset();
@@ -2495,7 +2533,7 @@
         return;
       }
       const empresaId = document.getElementById('loj-empresa').value;
-      if (!empresaId) {
+      if (!empresaId || !empresasVisiveis().some(e => e.id === empresaId)) {
         showToast('Cadastre uma empresa antes de vincular uma loja.', 'warning');
         return;
       }
@@ -2504,7 +2542,8 @@
         nome: document.getElementById('loj-nome').value.trim(),
         empresaId,
         telefone: document.getElementById('loj-telefone').value.trim(),
-        criadoPorId: currentUser ? currentUser.id : null
+        criadoPorId: currentUser ? currentUser.id : null,
+        donoId: currentUser ? currentUser.id : null
       });
       saveDB();
       this.reset();
@@ -2533,7 +2572,7 @@
         nome: document.getElementById('usr-nome').value.trim(),
         email,
         senha: document.getElementById('usr-senha').value,
-        role: 'GESTOR', // cliente/gestor nunca vira administrador/master
+        role: 'ADMIN_LOJA', // admin de loja nunca vira master
         ativo: true,
         statusAcesso: 'LIBERADO',
         criadoEm: new Date().toISOString()
@@ -2541,7 +2580,7 @@
       saveDB();
       this.reset();
       renderCadastrosView();
-      showToast('Gestor cadastrado com sucesso!');
+      showToast('Admin de loja cadastrado com sucesso!');
     });
 
     // Submit Bairro e Taxa
@@ -2550,7 +2589,8 @@
       db.bairros.push({
         id: 'bai-' + Date.now(),
         nome: document.getElementById('bai-nome').value.trim(),
-        taxa: parseFloat(document.getElementById('bai-taxa').value)
+        taxa: parseFloat(document.getElementById('bai-taxa').value),
+        donoId: currentUser.id
       });
       saveDB();
       this.reset();
@@ -2559,7 +2599,7 @@
     });
 
     function toggleMotoboyStatus(id) {
-      const m = db.motoboys.find(item => item.id === id);
+      const m = motoboysVisiveis().find(item => item.id === id);
       if (m) {
         m.ativo = !m.ativo;
         saveDB();
@@ -2580,7 +2620,8 @@
           return;
         }
       }
-      const idx = db[collection].findIndex(item => item.id === id);
+      const idx = db[collection].findIndex(item =>
+        item.id === id && (collection === 'usuarios' ? isMasterSession() : pertenceAoLoginAtual(item)));
       if (idx !== -1) {
         db[collection].splice(idx, 1);
         saveDB();
@@ -2594,7 +2635,7 @@
     // =========================================================================
     function renderMasterPanel() {
       if (!isMasterSession()) return;
-      const statusLabel = { PENDENTE: 'Pendente', LIBERADO: 'Liberado', BLOQUEADO: 'Bloqueado' };
+      const statusLabel = { PENDENTE: 'Pendente', LIBERADO: 'Ativo', BLOQUEADO: 'Desativado' };
       const statusClass = {
         PENDENTE: 'bg-amber-50 text-amber-700',
         LIBERADO: 'bg-emerald-50 text-emerald-700',
@@ -2620,7 +2661,7 @@
       });
       document.getElementById('list-clientes-master').innerHTML = clientes.length ? clientes.map(u => {
         const status = getStatusAcesso(u);
-        const lojasCliente = db.lojas.filter(l => l.criadoPorId === u.id);
+        const lojasCliente = db.lojas.filter(l => l.donoId === u.id || l.criadoPorId === u.id);
         const qtdLojas = lojasCliente.length;
         const idsLojasCliente = new Set(lojasCliente.map(l => l.id));
         const faturamento = (db.pedidos || [])
@@ -2630,14 +2671,14 @@
         const acoes = protegido
           ? '<span class="text-xs text-slate-400">Master</span>'
           : `
-            ${status !== 'LIBERADO' ? `<button onclick="setClienteStatus('${u.id}', 'LIBERADO')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold">${status === 'PENDENTE' ? 'Liberar' : 'Ativar'}</button>` : ''}
-            ${status !== 'BLOQUEADO' ? `<button onclick="setClienteStatus('${u.id}', 'BLOQUEADO')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold">${status === 'PENDENTE' ? 'Recusar/Bloquear' : 'Bloquear'}</button>` : ''}
+            ${status !== 'LIBERADO' ? `<button onclick="setClienteStatus('${u.id}', 'LIBERADO')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold">Ativar</button>` : ''}
+            ${status !== 'BLOQUEADO' ? `<button onclick="setClienteStatus('${u.id}', 'BLOQUEADO')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold">${status === 'PENDENTE' ? 'Recusar' : 'Desativar'}</button>` : ''}
             <button onclick="excluirCliente('${u.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold">Excluir acesso</button>`;
         return `
           <tr class="hover:bg-slate-50">
             <td class="py-3 px-4">
               <span class="font-semibold text-slate-800">${escapeHtml(u.nome)}</span>
-              <span class="block text-xs text-slate-500">${u.tipo === 'LOJA' ? 'Cliente / Loja' : 'Gestor'}</span>
+              <span class="block text-xs text-slate-500">Admin de loja</span>
             </td>
             <td class="py-3 px-4 text-slate-600">${escapeHtml(u.email)}</td>
             <td class="py-3 px-4 text-slate-600">${qtdLojas}/${MAX_LOJAS_POR_LOGIN}</td>
@@ -2648,13 +2689,13 @@
             </td>
             <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">${acoes}</td>
           </tr>`;
-      }).join('') : '<tr><td colspan="7" class="py-6 px-4 text-center text-slate-500">Nenhum cliente cadastrado ainda.</td></tr>';
+      }).join('') : '<tr><td colspan="7" class="py-6 px-4 text-center text-slate-500">Nenhum admin de loja cadastrado ainda.</td></tr>';
       lucide.createIcons();
     }
 
     function setClienteStatus(id, novoStatus) {
       if (!isMasterSession()) {
-        showToast('Acesso negado: apenas o Acesso Master pode liberar ou bloquear clientes.', 'error');
+        showToast('Acesso negado: apenas o login master ativa/desativa admins de loja.', 'error');
         return;
       }
       const cliente = db.usuarios.find(u => u.id === id);
@@ -2665,8 +2706,8 @@
       renderMasterPanel();
       if (currentView === 'cadastros') renderCadastrosView();
       showToast(novoStatus === 'LIBERADO'
-        ? `Acesso de ${cliente.nome} liberado. O cliente já pode entrar.`
-        : `Acesso de ${cliente.nome} bloqueado.`, novoStatus === 'LIBERADO' ? 'success' : 'warning');
+        ? `Admin de loja ${cliente.nome} ativado. Já pode entrar.`
+        : `Admin de loja ${cliente.nome} desativado. Não consegue mais entrar.`, novoStatus === 'LIBERADO' ? 'success' : 'warning');
     }
 
     function excluirCliente(id) {
@@ -2714,7 +2755,7 @@
       const startDate = startVal ? new Date(startVal + 'T00:00:00') : new Date('2000-01-01T00:00:00');
       const endDate = endVal ? new Date(endVal + 'T23:59:59') : new Date('2099-12-31T23:59:59');
 
-      return db.pedidos.filter(p => {
+      return pedidosVisiveis().filter(p => {
         const d = new Date(p.despachadoEm);
         return d >= startDate && d <= endDate;
       }).sort((a, b) => new Date(b.despachadoEm) - new Date(a.despachadoEm));
@@ -2744,7 +2785,7 @@
 
       if (tipo === 'motoboy') {
         document.getElementById('rel-table-title').textContent = 'Relatório por Motoboy — Corridas, Valores e Códigos dos Pedidos';
-        const rowsData = db.motoboys.map(m => {
+        const rowsData = motoboysVisiveis().map(m => {
           const mOrders = activeOrders.filter(p => p.motoboyId === m.id);
           const totalReceber = mOrders.reduce((acc, p) => {
             const val = m.valorCorrida ? Number(m.valorCorrida) : Number(p.valorTaxa);
@@ -2795,8 +2836,8 @@
         `;
       } else if (tipo === 'empresa') {
         document.getElementById('rel-table-title').textContent = 'Relatório por Empresa / Loja — Faturamento e Códigos';
-        const rowsData = db.empresas.map(emp => {
-          const empLojasIds = db.lojas.filter(l => l.empresaId === emp.id).map(l => l.id);
+        const rowsData = empresasVisiveis().map(emp => {
+          const empLojasIds = lojasVisiveis().filter(l => l.empresaId === emp.id).map(l => l.id);
           const empOrders = activeOrders.filter(p => empLojasIds.includes(p.lojaId));
           const total = empOrders.reduce((acc, p) => acc + Number(p.valorTaxa), 0);
           const codigos = empOrders.map(p => `#${p.numeroPedido} (${p.codigoPedido})`).join(', ') || '—';
@@ -2849,8 +2890,8 @@
           subtitle: `Periodo: ${periodText} | Corridas Validas: ${totalCorridas} | Total: ${formatBRL(valorTotalTaxas)}`,
           headers: ['Pedido', 'Codigo', 'Loja', 'Motoboy', 'Status / Motivo', 'Data/Hora', 'Taxa'],
           rows: orders.map(p => {
-            const loja = db.lojas.find(l => l.id === p.lojaId)?.nome || '—';
-            const motoboy = db.motoboys.find(m => m.id === p.motoboyId)?.nome || '—';
+            const loja = lojasVisiveis().find(l => l.id === p.lojaId)?.nome || '—';
+            const motoboy = motoboysVisiveis().find(m => m.id === p.motoboyId)?.nome || '—';
             const stLabel = getStatusLabel(p.status) + (p.status === 'CANCELADO' && p.motivoCancelamento ? ` (${p.motivoCancelamento})` : '');
             return [`#${p.numeroPedido}`, p.codigoPedido, loja, motoboy, stLabel, formatDateTime(p.despachadoEm), formatBRL(p.valorTaxa)];
           })
@@ -2873,8 +2914,8 @@
               ${orders.length === 0
                 ? '<tr><td colspan="7" class="py-8 text-center text-slate-400">Nenhum pedido no período selecionado.</td></tr>'
                 : orders.map(p => {
-                  const loja = db.lojas.find(l => l.id === p.lojaId)?.nome || '—';
-                  const motoboy = db.motoboys.find(m => m.id === p.motoboyId)?.nome || '—';
+                  const loja = lojasVisiveis().find(l => l.id === p.lojaId)?.nome || '—';
+                  const motoboy = motoboysVisiveis().find(m => m.id === p.motoboyId)?.nome || '—';
                   const norm = getNormalizedStatus(p.status);
                   const badge = norm === 'ENTREGUE'
                     ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">Pedido Entregue</span>'
@@ -2900,10 +2941,7 @@
     }
 
     function exportReportPDF() {
-      if (!isMasterSession()) {
-        showToast('Acesso restrito: Gestores não possuem permissão para gerar relatórios.', 'error');
-        return;
-      }
+      if (!currentUser) return;
       if (!lastReportExportData.rows || lastReportExportData.rows.length === 0) {
         showToast('Não há dados no período filtrado para exportar em PDF.', 'warning');
         return;
