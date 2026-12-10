@@ -803,7 +803,7 @@
               <i data-lucide="store" class="w-4 h-4"></i> Lojas
             </button>
             <button id="cad-tab-btn-usuarios" onclick="switchCadastroTab('usuarios')" data-cad-tab="usuarios" class="cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2">
-              <i data-lucide="shield" class="w-4 h-4"></i> Gestor e Admin
+              <i data-lucide="shield" class="w-4 h-4"></i> Admins da Loja
             </button>
             <button onclick="switchCadastroTab('bairros')" data-cad-tab="bairros" class="cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2">
               <i data-lucide="map-pin" class="w-4 h-4"></i> Bairros e Taxas
@@ -949,10 +949,10 @@
           </div>
         </div>
 
-        <!-- ABA 4: GESTORES / CLIENTES (SÓ MASTER) -->
+        <!-- ABA 4: ADMINS DA LOJA / CLIENTES (SÓ MASTER) -->
         <div id="tab-usuarios" class="cad-tab-content hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 h-fit">
-            <h2 class="text-lg font-bold text-slate-900 mb-4">Novo Gestor</h2>
+            <h2 class="text-lg font-bold text-slate-900 mb-4">Novo Admin da Loja</h2>
             <form id="form-cad-usuario" class="space-y-4">
               <div>
                 <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Nome *</label>
@@ -960,7 +960,7 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">E-mail ou Código de Login *</label>
-                <input type="text" id="usr-email" required placeholder="gestor2@jcgestor.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                <input type="text" id="usr-email" required placeholder="admindaloja@jcgestor.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Senha *</label>
@@ -969,7 +969,7 @@
               <div>
                 <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Perfil de Acesso *</label>
                 <select id="usr-role" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none">
-                  <option value="ADMIN_LOJA">Admin de Loja</option>
+                  <option value="ADMIN_LOJA">Admin da Loja</option>
                 </select>
               </div>
               <button type="submit" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm transition">
@@ -980,7 +980,7 @@
 
           <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
             <div class="p-5 border-b border-slate-100">
-              <h2 class="text-lg font-bold text-slate-900">Gestores e Clientes</h2>
+              <h2 class="text-lg font-bold text-slate-900">Admins da Loja</h2>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
@@ -1043,10 +1043,10 @@
       <section id="view-master" class="hidden space-y-6">
         <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
           <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Painel Master</h1>
-          <p class="text-sm text-slate-500 mt-0.5">Administrador: Rogerio Herculano. Sistema multi-usuários: você ativa/desativa os logins dos admins de loja. Novos cadastros entram como pendentes e só acessam após a sua ativação.</p>
+          <p class="text-sm text-slate-500 mt-0.5">Administrador: Rogerio Herculano. Sistema multi-usuários: você ativa/desativa os logins dos admins da loja. Novos cadastros entram como pendentes e só acessam após a sua ativação.</p>
           <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mt-5">
             <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
-              <p class="text-xs font-semibold text-slate-600 uppercase">Admins de loja</p>
+              <p class="text-xs font-semibold text-slate-600 uppercase">Admins da Loja</p>
               <p id="master-kpi-total" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
             </div>
             <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
@@ -1074,13 +1074,13 @@
 
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
           <div class="p-5 border-b border-slate-100">
-            <h2 class="text-lg font-bold text-slate-900">Admins de Loja Cadastrados</h2>
+            <h2 class="text-lg font-bold text-slate-900">Admins da Loja Cadastrados</h2>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
               <thead>
                 <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
-                  <th class="py-3 px-4">Admin de loja</th>
+                  <th class="py-3 px-4">Admin da Loja</th>
                   <th class="py-3 px-4">E-mail / Login</th>
                   <th class="py-3 px-4">Lojas</th>
                   <th class="py-3 px-4">Cadastro</th>
@@ -1318,7 +1318,7 @@
       }
       // Acesso master separado: só rogerionegocios682@gmail.com é MASTER.
       // Qualquer outra conta marcada Administrador/MASTER (ex.: cliente
-      // criado como ADMIN) é rebaixada para Gestor/cliente, mantendo o
+      // criado como ADMIN) é convertida para Admin da Loja/cliente, mantendo o
       // status de acesso e todos os dados/lojas. Roda sempre (idempotente)
       // para nenhum cliente voltar a ter Painel Master.
       const emailDe = u => String(u.email || '').trim().toLowerCase();
@@ -1329,7 +1329,7 @@
           u.statusAcesso = 'LIBERADO';
           u.ativo = true;
         } else if (u.role === 'ADMIN' || u.role === 'MASTER') {
-          u.role = 'GESTOR';
+          u.role = 'ADMIN_LOJA'; u.tipo = 'LOJA';
         }
       });
       if (database.usuarios.some(u => emailDe(u) === MASTER_EMAIL && u.senha)) {
@@ -1338,7 +1338,7 @@
       }
       // Correção 2026-12-10: o acesso master NÃO é o Junior. Se a conta
       // master estiver em nome do Junior (efeito da migração que trocou o
-      // e-mail do admin antigo), ela volta a ser cliente/gestor com o
+      // e-mail do admin antigo), ela volta a ser cliente/Admin da Loja com o
       // e-mail dele, preservando senha, status e dados. Sem conta master,
       // o Rogerio define nome e senha pelo botão Acesso Master.
       if (database.masterOnlyRogerioV1 !== true) {
@@ -1353,7 +1353,7 @@
             masterJunior.nome = 'Rogerio Herculano';
           } else {
             masterJunior.email = 'jcemp@gmail.com';
-            masterJunior.role = 'GESTOR';
+            masterJunior.role = 'ADMIN_LOJA'; masterJunior.tipo = 'LOJA';
             masterJunior.statusAcesso = 'LIBERADO';
             masterJunior.ativo = true;
             database.adminSetupV2 = false;
@@ -1370,7 +1370,7 @@
       database.masterSeparateV1 = true;
       // Multi-usuários: cada login de loja é um ADMIN_LOJA (dono das suas
       // lojas, até 4). O master ativa/desativa esses admins. Registros
-      // antigos sem dono são migrados uma única vez para o admin de loja
+      // antigos sem dono são migrados uma única vez para o admin da loja
       // já existente (preferindo um liberado), sem apagar nada.
       ['empresas', 'lojas', 'motoboys', 'bairros', 'pedidos'].forEach(k => {
         if (!Array.isArray(database[k])) database[k] = [];
@@ -1442,7 +1442,7 @@
     }
 
     // Painel Master só existe na sessão aberta pelo botão "Acesso Master"
-    // da tela de login. Login de cliente/gestor nunca é sessão master.
+    // da tela de login. Login de cliente/Admin da Loja nunca é sessão master.
     function isMasterSession() {
       return !!currentUser && currentUser.sessaoMaster === true && isMasterUser(currentUser);
     }
@@ -1485,7 +1485,7 @@
       badge.classList.toggle('hidden', pendentes === 0);
     }
 
-    // Isolamento multi-usuários: cada admin de loja só enxerga os
+    // Isolamento multi-usuários: cada admin da loja só enxerga os
     // registros com o seu donoId. A sessão master é só painel
     // administrativo (e relatórios de faturamento de todos).
     function donoIdAtual() {
@@ -1614,7 +1614,7 @@
         return;
       }
       if (statusAcesso !== 'LIBERADO') {
-        errText.textContent = 'Seu acesso de admin de loja foi desativado pelo login master. Entre em contato para reativar.';
+        errText.textContent = 'Seu acesso de admin da loja foi desativado pelo login master. Entre em contato para reativar.';
         errBox.classList.remove('hidden');
         return;
       }
@@ -1687,7 +1687,7 @@
       showToast(`Bem-vindo(a), ${master.nome}!`);
     });
 
-    // Auto-cadastro: cada loja cria seu login de admin de loja como
+    // Auto-cadastro: cada loja cria seu login de admin da loja como
     // PENDENTE; só entra após ativação pelo master. A primeira loja
     // já fica cadastrada, contando no limite de 4/login.
     document.getElementById('form-cadastro-loja').addEventListener('submit', function (e) {
@@ -1734,7 +1734,7 @@
       this.reset();
       showAuthForm('form-login');
       document.getElementById('login-email').value = email;
-      document.getElementById('login-info-text').textContent = 'Cadastro recebido! Seu acesso de admin de loja está pendente de ativação pelo login master. Você poderá entrar assim que for ativado.';
+      document.getElementById('login-info-text').textContent = 'Cadastro recebido! Seu acesso de admin da loja está pendente de ativação pelo login master. Você poderá entrar assim que for ativado.';
       document.getElementById('login-info').classList.remove('hidden');
     });
 
@@ -1804,16 +1804,16 @@
     }
 
     function applyRolePermissions() {
-      const isGestor = !isMasterSession();
+      const isAdminLoja = !isMasterSession();
 
-      // 1. Relatórios: admin de loja vê só os dele; master vê o
+      // 1. Relatórios: admin da loja vê só os dele; master vê o
       // faturamento de todos. Menu e atalho visíveis para os dois.
       const navRelatorios = document.getElementById('nav-btn-relatorios');
       if (navRelatorios) navRelatorios.classList.remove('hidden');
       const dashBtnRelatorios = document.getElementById('dash-btn-relatorios');
       if (dashBtnRelatorios) dashBtnRelatorios.classList.remove('hidden');
 
-      // 3. Ranking de motoboys do próprio admin de loja
+      // 3. Ranking de motoboys do próprio admin da loja
       const rankingCard = document.getElementById('dashboard-ranking-card');
       const semanalCard = document.getElementById('dashboard-chart-semanal-card');
       if (rankingCard && semanalCard) {
@@ -1836,13 +1836,13 @@
         if (el) el.classList.toggle('hidden', isMasterSession());
       });
 
-      // 6. Aba de Cadastro de Gestor e Admin
+      // 6. Aba de Cadastro de Admins da Loja
       const cadTabUsuarios = document.getElementById('cad-tab-btn-usuarios');
       const tabUsuariosContent = document.getElementById('tab-usuarios');
       if (cadTabUsuarios) {
-        cadTabUsuarios.classList.toggle('hidden', isGestor);
+        cadTabUsuarios.classList.toggle('hidden', isAdminLoja);
       }
-      if (isGestor && tabUsuariosContent) {
+      if (isAdminLoja && tabUsuariosContent) {
         tabUsuariosContent.classList.add('hidden');
         if (currentCadastroTab === 'usuarios') {
           currentCadastroTab = 'motoboys';
@@ -1851,7 +1851,7 @@
     }
 
     function navigateTo(view) {
-      const isGestor = !isMasterSession();
+      const isAdminLoja = !isMasterSession();
       if (view === 'master' && !isMasterSession()) {
         showToast('Acesso restrito: o Painel Master é exclusivo do Acesso Master.', 'warning');
         view = 'dashboard';
@@ -1886,7 +1886,7 @@
       if (view === 'dashboard') renderDashboard();
       if (view === 'despacho') renderDespachoView();
       if (view === 'cadastros') {
-        if (isGestor && currentCadastroTab === 'usuarios') {
+        if (isAdminLoja && currentCadastroTab === 'usuarios') {
           switchCadastroTab('motoboys');
         } else {
           switchCadastroTab(currentCadastroTab);
@@ -1920,7 +1920,7 @@
     function resetDemoData() {
       if (isMasterSession() || !currentUser) return;
       // Multi-usuários: restaurar demo substitui só os registros do
-      // admin de loja logado, sem apagar os de outros admins.
+      // admin da loja logado, sem apagar os de outros admins.
       const demo = JSON.parse(JSON.stringify(DEFAULT_DB));
       const sufixo = '-' + currentUser.id;
       const remapear = id => id + sufixo;
@@ -1991,7 +1991,7 @@
         `;
       }).join('');
 
-      // Ranking de Motoboys na Semana (só os do admin de loja logado)
+      // Ranking de Motoboys na Semana (só os do admin da loja logado)
       const rankingContainer = document.getElementById('ranking-motoboys');
       {
         const ranking = motoboysVisiveis().map(m => {
@@ -2364,7 +2364,7 @@
     // =========================================================================
     function switchCadastroTab(tabName) {
       if (!isMasterSession() && tabName === 'usuarios') {
-        showToast('Acesso restrito: admins de loja não gerenciam usuários. Quem ativa/desativa admins é o login master.', 'warning');
+        showToast('Acesso restrito: admins da loja não gerenciam usuários. Quem ativa/desativa admins é o login master.', 'warning');
         tabName = 'motoboys';
       }
 
@@ -2451,7 +2451,7 @@
         `;
       }).join('');
 
-      // 4. Lista Usuários (só sessão master; admin de loja não vê outros logins)
+      // 4. Lista Usuários (só sessão master; admin da loja não vê outros logins)
       document.getElementById('list-usuarios').innerHTML = (isMasterSession() ? db.usuarios : []).map(u => `
         <tr class="hover:bg-slate-50">
           <td class="py-3 px-4 font-semibold text-slate-800">${u.nome}</td>
@@ -2551,7 +2551,7 @@
       showToast('Loja cadastrada com sucesso!');
     });
 
-    // Submit Usuário (Gestor / Admin)
+    // Submit Usuário (Admin da Loja)
     document.getElementById('form-cad-usuario').addEventListener('submit', function (e) {
       e.preventDefault();
       if (!isMasterSession()) {
@@ -2572,7 +2572,7 @@
         nome: document.getElementById('usr-nome').value.trim(),
         email,
         senha: document.getElementById('usr-senha').value,
-        role: 'ADMIN_LOJA', // admin de loja nunca vira master
+        role: 'ADMIN_LOJA', // admin da loja nunca vira master
         ativo: true,
         statusAcesso: 'LIBERADO',
         criadoEm: new Date().toISOString()
@@ -2580,7 +2580,7 @@
       saveDB();
       this.reset();
       renderCadastrosView();
-      showToast('Admin de loja cadastrado com sucesso!');
+      showToast('Admin da Loja cadastrado com sucesso!');
     });
 
     // Submit Bairro e Taxa
@@ -2678,7 +2678,7 @@
           <tr class="hover:bg-slate-50">
             <td class="py-3 px-4">
               <span class="font-semibold text-slate-800">${escapeHtml(u.nome)}</span>
-              <span class="block text-xs text-slate-500">Admin de loja</span>
+              <span class="block text-xs text-slate-500">Admin da Loja</span>
             </td>
             <td class="py-3 px-4 text-slate-600">${escapeHtml(u.email)}</td>
             <td class="py-3 px-4 text-slate-600">${qtdLojas}/${MAX_LOJAS_POR_LOGIN}</td>
@@ -2689,13 +2689,13 @@
             </td>
             <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">${acoes}</td>
           </tr>`;
-      }).join('') : '<tr><td colspan="7" class="py-6 px-4 text-center text-slate-500">Nenhum admin de loja cadastrado ainda.</td></tr>';
+      }).join('') : '<tr><td colspan="7" class="py-6 px-4 text-center text-slate-500">Nenhum admin da loja cadastrado ainda.</td></tr>';
       lucide.createIcons();
     }
 
     function setClienteStatus(id, novoStatus) {
       if (!isMasterSession()) {
-        showToast('Acesso negado: apenas o login master ativa/desativa admins de loja.', 'error');
+        showToast('Acesso negado: apenas o login master ativa/desativa admins da loja.', 'error');
         return;
       }
       const cliente = db.usuarios.find(u => u.id === id);
@@ -2706,8 +2706,8 @@
       renderMasterPanel();
       if (currentView === 'cadastros') renderCadastrosView();
       showToast(novoStatus === 'LIBERADO'
-        ? `Admin de loja ${cliente.nome} ativado. Já pode entrar.`
-        : `Admin de loja ${cliente.nome} desativado. Não consegue mais entrar.`, novoStatus === 'LIBERADO' ? 'success' : 'warning');
+        ? `Admin da Loja ${cliente.nome} ativado. Já pode entrar.`
+        : `Admin da Loja ${cliente.nome} desativado. Não consegue mais entrar.`, novoStatus === 'LIBERADO' ? 'success' : 'warning');
     }
 
     function excluirCliente(id) {
