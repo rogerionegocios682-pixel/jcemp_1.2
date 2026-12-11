@@ -662,7 +662,12 @@ export default async function handler(req, res) {
   }
   try {
     const url = new URL(req.url, 'http://localhost');
-    let pathname = url.pathname.replace(/\/$/, '') || '/';
+    // Rewrite do vercel.json: /api/(.*) -> /api/index?__route=/api/$1
+    // (mesmo padrão do TurismoOS). A rota original vem em __route.
+    const routeParam = url.searchParams.get('__route');
+    let pathname = routeParam
+      ? routeParam.replace(/\/$/, '') || '/'
+      : url.pathname.replace(/\/$/, '') || '/';
     if (pathname.startsWith('/api')) pathname = pathname.slice(4) || '/';
     const body = req.method === 'POST' ? await readBody(req) : {};
 
