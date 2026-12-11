@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JC Emp Gestor v1.4 — Gestão de Despacho e Entregas</title>
+  <title>JC Emp Gestor v1.5 — Gestão de Despacho e Entregas</title>
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -179,7 +179,7 @@
         </div>
         <div class="flex items-center justify-center gap-2">
           <h1 class="text-2xl font-extrabold text-white tracking-tight">JC Emp Gestor</h1>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.4</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.5</span>
         </div>
         <p class="text-slate-400 text-sm mt-1">Central de Despacho e Controle de Entregas</p>
       </div>
@@ -417,7 +417,7 @@
         <div>
           <div class="flex items-center gap-1.5">
             <span class="font-bold text-base leading-tight">JC Emp Gestor</span>
-            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.4</span>
+            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.5</span>
           </div>
           <span class="text-[11px] text-slate-400 block" id="mobile-user-role">Administrador</span>
         </div>
@@ -442,7 +442,7 @@
             <div>
               <div class="flex items-center gap-2">
                 <h2 class="font-extrabold text-white text-base tracking-tight leading-none">JC Emp Gestor</h2>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.4</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.5</span>
               </div>
               <span class="text-xs text-slate-400 mt-1 block">Despacho & Logística</span>
             </div>
@@ -513,6 +513,16 @@
             <i data-lucide="file-bar-chart-2" class="w-5 h-5"></i>
             <span>Relatórios de Faturamento</span>
           </button>
+
+          <button
+            id="nav-btn-notasfiscais"
+            onclick="navigateTo('notasfiscais')"
+            data-nav="notasfiscais"
+            class="nav-btn w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition text-left"
+          >
+            <i data-lucide="receipt-text" class="w-5 h-5"></i>
+            <span>Notas Fiscais</span>
+          </button>
         </nav>
       </div>
 
@@ -546,7 +556,7 @@
         </button>
 
         <div class="pt-1 text-center">
-          <span class="text-[11px] text-slate-500 font-medium">JC Emp Gestor • Versão 1.4</span>
+          <span class="text-[11px] text-slate-500 font-medium">JC Emp Gestor • Versão 1.5</span>
         </div>
       </div>
     </aside>
@@ -987,6 +997,7 @@
                     <th class="py-3 px-4">Empresa</th>
                     <th class="py-3 px-4">CNPJ</th>
                     <th class="py-3 px-4">Lojas Vinculadas</th>
+                    <th class="py-3 px-4">Fiscal (MEI)</th>
                     <th class="py-3 px-4 text-right">Ações</th>
                   </tr>
                 </thead>
@@ -994,6 +1005,91 @@
               </table>
             </div>
           </div>
+
+        <!-- DADOS FISCAIS DO MEI (EMITENTE DA NF) -->
+        <div class="lg:col-span-3 bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+          <h2 class="text-lg font-bold text-slate-900">Dados Fiscais do MEI — emitente da NF</h2>
+          <p class="text-sm text-slate-500 mt-0.5">Dados da empresa (MEI) que emite a nota. O mínimo obrigatório — CNPJ, inscrição municipal, CNAE, endereço completo e cidade/UF — precisa estar completo antes da primeira solicitação de NF.</p>
+          <p class="mt-2 text-xs font-semibold text-slate-700">Regime tributário: <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">SIMEI — MEI (Simples Nacional, fixo)</span></p>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Empresa *</label>
+              <select id="fisc-empresa" onchange="preencherFiscalCampos()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">CNPJ *</label>
+              <input type="text" id="fisc-cnpj" placeholder="00.000.000/0001-00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Inscrição municipal *</label>
+              <input type="text" id="fisc-inscricao" placeholder="Nº da inscrição municipal" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">CNAE do serviço *</label>
+              <input type="text" id="fisc-cnae" placeholder="Ex: 5320-2/01" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Logradouro *</label>
+              <input type="text" id="fisc-logradouro" placeholder="Ex: Rua das Palmeiras" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Número *</label>
+              <input type="text" id="fisc-numero" placeholder="Ex: 123" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Complemento</label>
+              <input type="text" id="fisc-complemento" placeholder="Sala, andar (opcional)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Bairro *</label>
+              <input type="text" id="fisc-bairro" placeholder="Ex: Piedade" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Cidade *</label>
+              <input type="text" id="fisc-cidade" placeholder="Ex: Jaboatão dos Guararapes" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">UF *</label>
+              <input type="text" id="fisc-uf" placeholder="PE" maxlength="2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">CEP *</label>
+              <input type="text" id="fisc-cep" placeholder="00000-000" maxlength="9" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Telefone</label>
+              <input type="tel" id="fisc-telefone" placeholder="(81) 98888-7777" maxlength="15" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">E-mail</label>
+              <input type="email" id="fisc-email" placeholder="contato@empresa.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="mt-5 p-4 rounded-xl bg-amber-50 border border-amber-200">
+            <p class="text-sm font-bold text-amber-800">Certificado digital e-CNPJ A1 — só registro informativo</p>
+            <p class="text-xs text-amber-800 mt-1">Informe apenas o nome do certificado, a validade e o CNPJ vinculado. <strong>Nunca digite a senha do certificado neste sistema e não envie o arquivo .pfx</strong> — o sistema não armazena o arquivo nem a senha. A transmissão fiscal à prefeitura ainda não está implementada e depende de integração futura.</p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-3">
+              <div>
+                <label class="block text-xs font-semibold text-amber-900 uppercase mb-1">Nome do certificado</label>
+                <input type="text" id="fisc-cert-nome" placeholder="Ex: e-CNPJ A1 MEI" class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-amber-900 uppercase mb-1">Validade</label>
+                <input type="date" id="fisc-cert-validade" class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">CNPJ vinculado</label>
+                <input type="text" id="fisc-cert-cnpj" placeholder="00.000.000/0001-00" class="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <p id="fisc-status" class="mt-4 text-sm font-semibold"></p>
+          <button onclick="salvarFiscal()" class="mt-3 px-5 py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm transition">
+            Salvar dados fiscais
+          </button>
+        </div>
         </div>
 
         <!-- ABA 3: LOJAS -->
@@ -1138,7 +1234,7 @@
         <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
           <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Painel Master</h1>
           <p class="text-sm text-slate-500 mt-0.5">Administrador: Rogerio Herculano. Sistema multi-usuários: você ativa/desativa os logins dos admins da loja. Novos cadastros entram como pendentes e só acessam após a sua ativação.</p>
-          <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mt-5">
+          <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-7 gap-4 mt-5">
             <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
               <p class="text-xs font-semibold text-slate-600 uppercase">Admins da Loja</p>
               <p id="master-kpi-total" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
@@ -1163,6 +1259,10 @@
               <p class="text-xs font-semibold text-emerald-700 uppercase">Faturamento total</p>
               <p id="master-kpi-faturamento-total" class="text-2xl font-extrabold text-emerald-800 mt-1">R$ 0,00</p>
             </div>
+            <div class="p-4 rounded-2xl bg-violet-50 border border-violet-200">
+              <p class="text-xs font-semibold text-violet-700 uppercase">NFs aguardando você</p>
+              <p id="master-kpi-nf-pendentes" class="text-2xl font-extrabold text-violet-800 mt-1">0</p>
+            </div>
           </div>
         </div>
 
@@ -1184,6 +1284,29 @@
                 </tr>
               </thead>
               <tbody id="list-clientes-master" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <div class="p-5 border-b border-slate-100">
+            <h2 class="text-lg font-bold text-slate-900">Notas Fiscais <span id="master-nf-pendentes-badge" class="ml-1 px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-xs font-extrabold">0 pendentes</span></h2>
+            <p class="text-xs text-slate-500 mt-0.5">Confira loja, mês, totais e o detalhamento por corrida antes de autorizar ou recusar (com motivo). O cancelamento de NF emitida também é só aqui, com motivo. Solicitações feitas em outro aparelho/navegador não aparecem aqui: os dados ficam só neste navegador até a migração para banco compartilhado.</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                  <th class="py-3 px-4">NF</th>
+                  <th class="py-3 px-4">Loja / Emitente</th>
+                  <th class="py-3 px-4">Admin da Loja</th>
+                  <th class="py-3 px-4">Competência</th>
+                  <th class="py-3 px-4">Corridas</th>
+                  <th class="py-3 px-4">Total taxas</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="list-nfs-master" class="divide-y divide-slate-100 text-sm"></tbody>
             </table>
           </div>
         </div>
@@ -1268,6 +1391,107 @@
         </div>
       </section>
 
+      <!-- =================================================================
+           TELA 6: NOTAS FISCAIS (NFS-e / RECIBO DE SERVIÇO) — v1.5
+      ================================================================== -->
+      <section id="view-notasfiscais" class="hidden space-y-6">
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+          <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Notas Fiscais</h1>
+          <p class="text-sm text-slate-500 mt-0.5">Emita a NF do mês com as corridas entregues da loja. A emissão precisa da autorização do master (Rogerio) antes de gerar o PDF.</p>
+
+          <div class="mt-4 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+            <p class="font-bold">Atenção — limitação atual do sistema</p>
+            <p class="mt-1">Os dados ficam só neste navegador/aparelho (localStorage). A solicitação feita aqui só aparece no Painel Master do Rogerio se ele abrir o sistema <strong>neste mesmo aparelho e navegador</strong>. Solicitação e autorização só valem aqui até a migração para banco compartilhado.</p>
+            <p class="mt-1 font-semibold">Documento de registro interno — a NFS-e fiscal só é válida após transmissão à prefeitura com certificado digital; transmissão fiscal não realizada por este sistema.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5 items-end">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Loja *</label>
+              <select id="nf-loja" onchange="renderNotasFiscaisView()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Mês de competência *</label>
+              <input type="month" id="nf-mes" onchange="renderNotasFiscaisView()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+            </div>
+            <div>
+              <button onclick="solicitarNF()" id="nf-btn-solicitar" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm transition">
+                Solicitar emissão ao master
+              </button>
+            </div>
+          </div>
+          <p id="nf-fiscal-alerta" class="mt-3 text-sm"></p>
+        </div>
+
+        <!-- Resumo calculado do mês -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80">
+            <p class="text-xs font-semibold text-slate-500 uppercase">Corridas entregues</p>
+            <p id="nf-kpi-qtd" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80">
+            <p class="text-xs font-semibold text-slate-500 uppercase">Total das taxas (base da NF)</p>
+            <p id="nf-kpi-taxas" class="text-2xl font-extrabold text-emerald-700 mt-1">R$ 0,00</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80">
+            <p class="text-xs font-semibold text-slate-500 uppercase">Total a pagar aos motoboys</p>
+            <p id="nf-kpi-motoboys" class="text-2xl font-extrabold text-slate-900 mt-1">R$ 0,00</p>
+          </div>
+          <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80">
+            <p class="text-xs font-semibold text-slate-500 uppercase">Ticket médio</p>
+            <p id="nf-kpi-ticket" class="text-2xl font-extrabold text-brand-600 mt-1">R$ 0,00</p>
+          </div>
+        </div>
+
+        <!-- Detalhamento por corrida -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <div class="p-5 border-b border-slate-100">
+            <h2 class="text-lg font-bold text-slate-900">Corridas entregues no mês — entram na NF</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Só corridas com status ENTREGUE entram na NF. Corridas em rota e canceladas ficam de fora.</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                  <th class="py-3 px-4">Pedido</th>
+                  <th class="py-3 px-4">Código</th>
+                  <th class="py-3 px-4">Data / Hora</th>
+                  <th class="py-3 px-4">Motoboy</th>
+                  <th class="py-3 px-4">Bairro</th>
+                  <th class="py-3 px-4">Taxa</th>
+                  <th class="py-3 px-4">Repasse motoboy</th>
+                </tr>
+              </thead>
+              <tbody id="nf-detalhe" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Minhas NFs -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <div class="p-5 border-b border-slate-100">
+            <h2 class="text-lg font-bold text-slate-900">Minhas notas fiscais</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Fluxo: Solicitar emissão → master autoriza ou recusa → Emitir NF (gera o PDF). Cancelamento só pelo master, com motivo.</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                  <th class="py-3 px-4">NF</th>
+                  <th class="py-3 px-4">Loja</th>
+                  <th class="py-3 px-4">Competência</th>
+                  <th class="py-3 px-4">Corridas</th>
+                  <th class="py-3 px-4">Total taxas</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="nf-lista" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -1295,9 +1519,10 @@
     const DEFAULT_DB = {
       usuarios: [],
       empresas: [
-        { id: 'emp-1', nome: 'Grupo Sabor Nordestino Ltda', cnpj: '12.345.678/0001-90' },
-        { id: 'emp-2', nome: 'Rede Farma & Saúde S.A.', cnpj: '98.765.432/0001-10' }
+        { id: 'emp-1', nome: 'Grupo Sabor Nordestino Ltda', cnpj: '12.345.678/0001-90', proximoNumeroNF: 1, fiscal: { inscricaoMunicipal: '', cnae: '', regime: 'SIMEI', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', cep: '', telefone: '', email: '', certificadoNome: '', certificadoValidade: '', certificadoCnpj: '' } },
+        { id: 'emp-2', nome: 'Rede Farma & Saúde S.A.', cnpj: '98.765.432/0001-10', proximoNumeroNF: 1, fiscal: { inscricaoMunicipal: '', cnae: '', regime: 'SIMEI', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', cep: '', telefone: '', email: '', certificadoNome: '', certificadoValidade: '', certificadoCnpj: '' } }
       ],
+      notasFiscais: [],
       lojas: [
         { id: 'loj-1', nome: 'Burger Prime - Boa Viagem', empresaId: 'emp-1', telefone: '(81) 3325-1010' },
         { id: 'loj-2', nome: 'Pizzaria Forno Nobre - Piedade', empresaId: 'emp-1', telefone: '(81) 3468-2020' },
@@ -1466,8 +1691,19 @@
       // lojas, até 4). O master ativa/desativa esses admins. Registros
       // antigos sem dono são migrados uma única vez para o admin da loja
       // já existente (preferindo um liberado), sem apagar nada.
-      ['empresas', 'lojas', 'motoboys', 'bairros', 'pedidos'].forEach(k => {
+      ['empresas', 'lojas', 'motoboys', 'bairros', 'pedidos', 'notasFiscais'].forEach(k => {
         if (!Array.isArray(database[k])) database[k] = [];
+      });
+      // NF v1.5: colecao notasFiscais[] vazia + campos fiscais vazios por
+      // empresa, sem apagar nenhum dado existente.
+      database.empresas.forEach(e => {
+        if (!e.fiscal || typeof e.fiscal !== 'object') e.fiscal = novoFiscalVazio();
+        const baseFiscal = novoFiscalVazio();
+        Object.keys(baseFiscal).forEach(k => {
+          if (e.fiscal[k] === undefined || e.fiscal[k] === null) e.fiscal[k] = baseFiscal[k];
+        });
+        if (!e.fiscal.regime) e.fiscal.regime = 'SIMEI';
+        if (!Number.isInteger(e.proximoNumeroNF) || e.proximoNumeroNF < 1) e.proximoNumeroNF = 1;
       });
       const adminsLoja = database.usuarios.filter(u => emailDe(u) !== MASTER_EMAIL);
       adminsLoja.forEach(u => { u.role = 'ADMIN_LOJA'; if (!u.tipo) u.tipo = 'LOJA'; });
@@ -1574,7 +1810,8 @@
     function atualizarBadgeMaster() {
       const badge = document.getElementById('master-pending-badge');
       if (!badge) return;
-      const pendentes = db.usuarios.filter(u => !isMasterUser(u) && getStatusAcesso(u) === 'PENDENTE').length;
+      const pendentes = db.usuarios.filter(u => !isMasterUser(u) && getStatusAcesso(u) === 'PENDENTE').length
+        + (db.notasFiscais || []).filter(nf => nf.status === 'AGUARDANDO_MASTER').length;
       badge.textContent = pendentes;
       badge.classList.toggle('hidden', pendentes === 0);
     }
@@ -1909,7 +2146,7 @@
 
       const agora = Date.now();
       const user = { id: 'usr-loja-' + agora, nome: nomeLoja, email, senha, role: 'ADMIN_LOJA', tipo: 'LOJA', ativo: false, statusAcesso: 'PENDENTE', criadoEm: new Date(agora).toISOString() };
-      const empresa = { id: 'emp-' + agora, nome: nomeLoja, cnpj: '', donoId: user.id };
+      const empresa = { id: 'emp-' + agora, nome: nomeLoja, cnpj: '', fiscal: novoFiscalVazio(), proximoNumeroNF: 1, donoId: user.id };
       db.usuarios.push(user);
       db.empresas.push(empresa);
       db.lojas.push({
@@ -2103,7 +2340,7 @@
 
       // 5. Sessão master é só administração de clientes: sem Dashboard,
       // Despacho, Cadastros operacionais nem Restaurar Dados Demo.
-      ['nav-btn-dashboard', 'nav-btn-despacho', 'nav-btn-cadastros', 'btn-reset-demo'].forEach(id => {
+      ['nav-btn-dashboard', 'nav-btn-despacho', 'nav-btn-cadastros', 'nav-btn-notasfiscais', 'btn-reset-demo'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle('hidden', isMasterSession());
       });
@@ -2136,7 +2373,7 @@
       toggleMobileSidebar(false);
 
       // Esconde todas as telas
-      ['dashboard', 'despacho', 'cadastros', 'master', 'relatorios'].forEach(v => {
+      ['dashboard', 'despacho', 'cadastros', 'master', 'relatorios', 'notasfiscais'].forEach(v => {
         document.getElementById(`view-${v}`).classList.add('hidden');
       });
       document.getElementById(`view-${view}`).classList.remove('hidden');
@@ -2166,6 +2403,7 @@
       }
       if (view === 'master') renderMasterPanel();
       if (view === 'relatorios') renderReport();
+      if (view === 'notasfiscais') renderNotasFiscaisView();
 
       lucide.createIcons();
     }
@@ -2692,6 +2930,9 @@
             <td class="py-3 px-4 font-semibold text-slate-800">${e.nome}</td>
             <td class="py-3 px-4 font-mono text-xs text-slate-600">${e.cnpj}</td>
             <td class="py-3 px-4 text-slate-600">${qtdLojas} loja(s)</td>
+            <td class="py-3 px-4">${fiscalCompleto(e)
+              ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">Completo</span>'
+              : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700">Incompleto</span>'}</td>
             <td class="py-3 px-4 text-right">
               <button onclick="removeEntity('empresas', '${e.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold">
                 Excluir
@@ -2755,12 +2996,15 @@
           </td>
         </tr>
       `).join('');
+
+      renderFiscalForm();
     }
 
     // Máscaras de telefone nos cadastros
     document.getElementById('mot-telefone').addEventListener('input', function () { maskPhone(this); });
     document.getElementById('loj-telefone').addEventListener('input', function () { maskPhone(this); });
     document.getElementById('cad-loja-telefone').addEventListener('input', function () { maskPhone(this); });
+    document.getElementById('fisc-telefone').addEventListener('input', function () { maskPhone(this); });
 
     // Submit Motoboy
     document.getElementById('form-cad-motoboy').addEventListener('submit', function (e) {
@@ -2788,6 +3032,8 @@
         id: 'emp-' + Date.now(),
         nome: document.getElementById('emp-nome').value.trim(),
         cnpj: document.getElementById('emp-cnpj').value.trim(),
+        fiscal: novoFiscalVazio(),
+        proximoNumeroNF: 1,
         donoId: currentUser.id
       });
       saveDB();
@@ -2925,7 +3171,9 @@
       document.getElementById('master-kpi-bloqueados').textContent = counts.BLOQUEADO;
       document.getElementById('master-kpi-lojas').textContent = (db.lojas || []).length;
       document.getElementById('master-kpi-faturamento-total').textContent = formatBRL(faturamentoTotal);
+      document.getElementById('master-kpi-nf-pendentes').textContent = (db.notasFiscais || []).filter(nf => nf.status === 'AGUARDANDO_MASTER').length;
       atualizarBadgeMaster();
+      renderMasterNFs();
 
       const clientes = db.usuarios.filter(u => !isMasterUser(u)).sort((a, b) => {
         const ordem = { PENDENTE: 0, LIBERADO: 1, BLOQUEADO: 2 };
@@ -2999,6 +3247,609 @@
       renderMasterPanel();
       if (currentView === 'cadastros') renderCadastrosView();
       showToast(`Acesso de ${cliente.nome} excluído.`, 'warning');
+    }
+
+
+    // =========================================================================
+    // 6B. NOTAS FISCAIS (NFS-e / RECIBO DE SERVIÇO) — v1.5
+    // Emitente: empresa MEI da loja. Tomador: a loja/empresa contratante
+    // (a loja que contratou as entregas). Só entram corridas ENTREGUE.
+    // A NF emitida congela o período (snapshot de totais + pedidos).
+    // Documento de registro interno: sem transmissão fiscal à prefeitura.
+    // =========================================================================
+    const NF_SERIE = '1';
+    const NF_AVISO = 'Documento de registro interno — a NFS-e fiscal só é válida após transmissão à prefeitura com certificado digital; transmissão fiscal não realizada por este sistema.';
+    const NF_STATUS_LABEL = { RASCUNHO: 'Rascunho', AGUARDANDO_MASTER: 'Aguardando master', AUTORIZADA: 'Autorizada', RECUSADA: 'Recusada', EMITIDA: 'Emitida', CANCELADA: 'Cancelada' };
+    const NF_STATUS_CLASS = {
+      RASCUNHO: 'bg-slate-100 text-slate-700',
+      AGUARDANDO_MASTER: 'bg-amber-50 text-amber-700',
+      AUTORIZADA: 'bg-sky-50 text-sky-700',
+      RECUSADA: 'bg-red-50 text-red-700',
+      EMITIDA: 'bg-emerald-50 text-emerald-700',
+      CANCELADA: 'bg-slate-200 text-slate-600'
+    };
+    const NF_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+    function novoFiscalVazio() {
+      return { inscricaoMunicipal: '', cnae: '', regime: 'SIMEI', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', cep: '', telefone: '', email: '', certificadoNome: '', certificadoValidade: '', certificadoCnpj: '' };
+    }
+
+    function fiscalDaEmpresa(emp) {
+      if (!emp) return novoFiscalVazio();
+      if (!emp.fiscal || typeof emp.fiscal !== 'object') emp.fiscal = novoFiscalVazio();
+      const base = novoFiscalVazio();
+      Object.keys(base).forEach(k => {
+        if (emp.fiscal[k] === undefined || emp.fiscal[k] === null) emp.fiscal[k] = base[k];
+      });
+      if (!emp.fiscal.regime) emp.fiscal.regime = 'SIMEI';
+      return emp.fiscal;
+    }
+
+    // Mínimo obrigatório antes da primeira solicitação de NF.
+    function fiscalCompleto(emp) {
+      if (!emp) return false;
+      const f = fiscalDaEmpresa(emp);
+      const obrigatorios = [emp.cnpj, f.inscricaoMunicipal, f.cnae, f.logradouro, f.numero, f.bairro, f.cidade, f.uf, f.cep];
+      return obrigatorios.every(v => String(v || '').trim() !== '');
+    }
+
+    function camposFiscaisFaltando(emp) {
+      if (!emp) return ['empresa'];
+      const f = fiscalDaEmpresa(emp);
+      const mapa = [['CNPJ', emp.cnpj], ['inscrição municipal', f.inscricaoMunicipal], ['CNAE', f.cnae], ['logradouro', f.logradouro], ['número', f.numero], ['bairro', f.bairro], ['cidade', f.cidade], ['UF', f.uf], ['CEP', f.cep]];
+      return mapa.filter(([_, v]) => String(v || '').trim() === '').map(([nome]) => nome);
+    }
+
+    function competenciaAtual() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    }
+
+    function competenciaLabel(comp) {
+      if (!comp) return '—';
+      const partes = String(comp).split('-');
+      const ano = partes[0];
+      const mes = Number(partes[1]);
+      if (!ano || !mes || mes < 1 || mes > 12) return comp;
+      return NF_MESES[mes - 1] + '/' + ano;
+    }
+
+    function valorAoMotoboy(pedido) {
+      const m = (db.motoboys || []).find(x => x.id === pedido.motoboyId);
+      if (m && m.valorCorrida !== null && m.valorCorrida !== undefined && m.valorCorrida !== '') {
+        return Number(m.valorCorrida) || 0;
+      }
+      return Number(pedido.valorTaxa || 0);
+    }
+
+    // Resumo do mês: SOMENTE corridas ENTREGUE da loja na competência.
+    function calcularResumoNF(listaPedidos, lojaId, competencia) {
+      const partes = String(competencia || '').split('-');
+      const ano = Number(partes[0]);
+      const mes = Number(partes[1]);
+      const entregues = (listaPedidos || []).filter(p => {
+        if (p.lojaId !== lojaId) return false;
+        if (getNormalizedStatus(p.status) !== 'ENTREGUE') return false;
+        const d = new Date(p.despachadoEm);
+        if (isNaN(d.getTime())) return false;
+        return d.getFullYear() === ano && (d.getMonth() + 1) === mes;
+      }).sort((a, b) => new Date(a.despachadoEm) - new Date(b.despachadoEm));
+      const totalTaxas = entregues.reduce((acc, p) => acc + Number(p.valorTaxa || 0), 0);
+      const totalMotoboys = entregues.reduce((acc, p) => acc + valorAoMotoboy(p), 0);
+      const detalhe = entregues.map(p => {
+        const motoboy = (db.motoboys || []).find(m => m.id === p.motoboyId);
+        const bairro = (db.bairros || []).find(b => b.id === p.bairroId);
+        return {
+          pedidoId: p.id,
+          numeroPedido: p.numeroPedido,
+          codigoPedido: p.codigoPedido,
+          data: p.despachadoEm,
+          motoboy: motoboy ? motoboy.nome : '—',
+          bairro: bairro ? bairro.nome : '—',
+          valorTaxa: Number(p.valorTaxa || 0),
+          valorMotoboy: valorAoMotoboy(p)
+        };
+      });
+      return {
+        quantidadeCorridas: entregues.length,
+        totalTaxas,
+        totalMotoboys,
+        ticketMedio: entregues.length > 0 ? totalTaxas / entregues.length : 0,
+        detalhe
+      };
+    }
+
+    function nfExistenteAtiva(lojaId, competencia) {
+      return (db.notasFiscais || []).find(nf =>
+        nf.lojaId === lojaId && nf.competencia === competencia &&
+        !['RECUSADA', 'CANCELADA'].includes(nf.status));
+    }
+
+    function notasFiscaisVisiveis() {
+      const lista = Array.isArray(db.notasFiscais) ? db.notasFiscais : [];
+      if (isMasterSession()) return lista;
+      const dono = donoIdAtual();
+      return lista.filter(nf => nf.donoId === dono || nf.adminLojaId === dono);
+    }
+
+    function nfBadge(nf) {
+      return `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${NF_STATUS_CLASS[nf.status] || NF_STATUS_CLASS.RASCUNHO}">${NF_STATUS_LABEL[nf.status] || nf.status}</span>`;
+    }
+
+    function nfDetalheHtml(nf) {
+      if (!nf.resumo || !nf.resumo.detalhe || !nf.resumo.detalhe.length) return '';
+      const linhas = nf.resumo.detalhe.map(d =>
+        `<li>#${escapeHtml(d.numeroPedido)} (${escapeHtml(d.codigoPedido)}) — ${formatDateTime(d.data)} — ${escapeHtml(d.motoboy)} — ${escapeHtml(d.bairro)} — Taxa ${formatBRL(d.valorTaxa)} / Repasse ${formatBRL(d.valorMotoboy)}</li>`
+      ).join('');
+      return `<details class="mt-1 text-xs text-slate-500"><summary class="cursor-pointer font-semibold text-brand-700">Ver detalhamento (${nf.resumo.detalhe.length} corridas)</summary><ul class="list-disc pl-5 mt-1 space-y-0.5">${linhas}</ul></details>`;
+    }
+
+    // ------------------------- Tela do admin da loja -------------------------
+    let nfLojaSelecionada = null;
+
+    function renderNotasFiscaisView() {
+      if (isMasterSession()) return;
+      const selLoja = document.getElementById('nf-loja');
+      const inputMes = document.getElementById('nf-mes');
+      const lojas = lojasVisiveis();
+      if (!lojas.length) {
+        selLoja.innerHTML = '<option value="">Nenhuma loja cadastrada</option>';
+      } else {
+        selLoja.innerHTML = lojas.map(l => `<option value="${l.id}">${escapeHtml(l.nome)}</option>`).join('');
+        if (!nfLojaSelecionada || !lojas.some(l => l.id === nfLojaSelecionada)) nfLojaSelecionada = lojas[0].id;
+        selLoja.value = nfLojaSelecionada;
+      }
+      if (!inputMes.value) inputMes.value = competenciaAtual();
+      const lojaId = selLoja.value;
+      const competencia = inputMes.value;
+      nfLojaSelecionada = lojaId || null;
+      const loja = lojas.find(l => l.id === lojaId);
+      const empresa = loja ? (empresasVisiveis().find(e => e.id === loja.empresaId) || db.empresas.find(e => e.id === loja.empresaId)) : null;
+      const resumo = (loja && competencia) ? calcularResumoNF(pedidosVisiveis(), lojaId, competencia) : { quantidadeCorridas: 0, totalTaxas: 0, totalMotoboys: 0, ticketMedio: 0, detalhe: [] };
+
+      document.getElementById('nf-kpi-qtd').textContent = resumo.quantidadeCorridas;
+      document.getElementById('nf-kpi-taxas').textContent = formatBRL(resumo.totalTaxas);
+      document.getElementById('nf-kpi-motoboys').textContent = formatBRL(resumo.totalMotoboys);
+      document.getElementById('nf-kpi-ticket').textContent = formatBRL(resumo.ticketMedio);
+
+      document.getElementById('nf-detalhe').innerHTML = resumo.detalhe.length ? resumo.detalhe.map(d => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 font-bold text-slate-900">#${escapeHtml(d.numeroPedido)}</td>
+          <td class="py-3 px-4 font-mono text-xs text-slate-700">${escapeHtml(d.codigoPedido)}</td>
+          <td class="py-3 px-4 text-xs text-slate-500">${formatDateTime(d.data)}</td>
+          <td class="py-3 px-4 text-slate-800">${escapeHtml(d.motoboy)}</td>
+          <td class="py-3 px-4 text-slate-600">${escapeHtml(d.bairro)}</td>
+          <td class="py-3 px-4 font-bold text-emerald-700">${formatBRL(d.valorTaxa)}</td>
+          <td class="py-3 px-4 font-semibold text-slate-700">${formatBRL(d.valorMotoboy)}</td>
+        </tr>`).join('')
+        : '<tr><td colspan="7" class="py-8 text-center text-slate-400">Nenhuma corrida entregue nesta loja/mês.</td></tr>';
+
+      // Alerta de cadastro fiscal + estado do botão solicitar
+      const alerta = document.getElementById('nf-fiscal-alerta');
+      const btn = document.getElementById('nf-btn-solicitar');
+      const existente = (loja && competencia) ? nfExistenteAtiva(lojaId, competencia) : null;
+      if (!loja) {
+        alerta.innerHTML = '<span class="text-amber-700 font-semibold">Cadastre uma loja em Cadastros antes de emitir NF.</span>';
+        btn.disabled = true;
+      } else if (!empresa) {
+        alerta.innerHTML = '<span class="text-amber-700 font-semibold">A loja não tem empresa vinculada. Vincule uma empresa em Cadastros → Lojas.</span>';
+        btn.disabled = true;
+      } else if (!fiscalCompleto(empresa)) {
+        const faltando = camposFiscaisFaltando(empresa).join(', ');
+        alerta.innerHTML = `<span class="text-amber-700 font-semibold">Cadastro fiscal incompleto da empresa ${escapeHtml(empresa.nome)} — falta: ${escapeHtml(faltando)}.</span> <button onclick="openCadastroTab('empresas')" class="font-bold text-brand-700 hover:underline">Completar em Cadastros → Empresas → Dados Fiscais do MEI</button>`;
+        btn.disabled = true;
+      } else if (existente) {
+        alerta.innerHTML = `<span class="text-slate-600">Já existe uma NF <strong>${NF_STATUS_LABEL[existente.status]}</strong> para esta loja em ${competenciaLabel(competencia)} — uma só NF por loja/mês.</span>`;
+        btn.disabled = true;
+      } else if (resumo.quantidadeCorridas === 0) {
+        alerta.innerHTML = '<span class="text-slate-600">Sem corridas entregues neste mês para emitir NF.</span>';
+        btn.disabled = true;
+      } else {
+        alerta.innerHTML = `<span class="text-emerald-700 font-semibold">Pronto para solicitar: ${resumo.quantidadeCorridas} corridas entregues, ${formatBRL(resumo.totalTaxas)} em taxas (${competenciaLabel(competencia)}).</span>`;
+        btn.disabled = false;
+      }
+      btn.classList.toggle('opacity-50', btn.disabled);
+      btn.classList.toggle('cursor-not-allowed', btn.disabled);
+
+      // Lista das NFs do admin
+      const minhas = notasFiscaisVisiveis().slice().sort((a, b) => new Date(b.criadoEm) - new Date(a.criadoEm));
+      document.getElementById('nf-lista').innerHTML = minhas.length ? minhas.map(nf => {
+        const lojaNf = db.lojas.find(l => l.id === nf.lojaId);
+        const motivo = nf.status === 'RECUSADA' && nf.motivoRecusa
+          ? `<span class="block text-xs text-red-600 mt-1">Motivo da recusa: ${escapeHtml(nf.motivoRecusa)}</span>`
+          : nf.status === 'CANCELADA' && nf.motivoCancelamento
+            ? `<span class="block text-xs text-slate-500 mt-1">Motivo do cancelamento: ${escapeHtml(nf.motivoCancelamento)}</span>` : '';
+        const acoes = nf.status === 'AUTORIZADA'
+          ? `<button onclick="emitirNF('${nf.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Emitir NF</button>`
+          : nf.status === 'EMITIDA'
+            ? `<button onclick="baixarNFPDF('${nf.id}')" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold">Baixar PDF</button>`
+            : '<span class="text-xs text-slate-400">—</span>';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-bold text-slate-900">${nf.numero ? 'NF nº ' + String(nf.numero).padStart(4, '0') + ' — Série ' + nf.serie : 'Sem número'}</td>
+            <td class="py-3 px-4 text-slate-800">${escapeHtml(lojaNf ? lojaNf.nome : '—')}${nfDetalheHtml(nf)}</td>
+            <td class="py-3 px-4 text-slate-600">${competenciaLabel(nf.competencia)}</td>
+            <td class="py-3 px-4 font-semibold text-slate-800">${nf.resumo ? nf.resumo.quantidadeCorridas : '—'}</td>
+            <td class="py-3 px-4 font-bold text-emerald-700">${nf.resumo ? formatBRL(nf.resumo.totalTaxas) : '—'}</td>
+            <td class="py-3 px-4">${nfBadge(nf)}${motivo}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">${acoes}</td>
+          </tr>`;
+      }).join('') : '<tr><td colspan="7" class="py-6 px-4 text-center text-slate-500">Nenhuma NF solicitada ainda.</td></tr>';
+      lucide.createIcons();
+    }
+
+    function solicitarNF() {
+      if (isMasterSession()) {
+        showToast('A solicitação de NF é feita pelo admin da loja.', 'warning');
+        return;
+      }
+      const lojaId = document.getElementById('nf-loja').value;
+      const competencia = document.getElementById('nf-mes').value;
+      const loja = lojasVisiveis().find(l => l.id === lojaId);
+      if (!loja) { showToast('Escolha uma loja.', 'warning'); return; }
+      if (!competencia) { showToast('Escolha o mês de competência.', 'warning'); return; }
+      const empresa = empresasVisiveis().find(e => e.id === loja.empresaId) || db.empresas.find(e => e.id === loja.empresaId);
+      if (!empresa) { showToast('A loja não tem empresa vinculada.', 'error'); return; }
+      if (!fiscalCompleto(empresa)) {
+        showToast('Complete os dados fiscais do MEI em Cadastros → Empresas → Dados Fiscais do MEI antes da primeira solicitação.', 'warning');
+        openCadastroTab('empresas');
+        return;
+      }
+      if (nfExistenteAtiva(lojaId, competencia)) {
+        showToast(`Já existe uma NF para esta loja em ${competenciaLabel(competencia)}. Uma só NF por loja/mês.`, 'warning');
+        return;
+      }
+      const resumo = calcularResumoNF(pedidosVisiveis(), lojaId, competencia);
+      if (resumo.quantidadeCorridas === 0) {
+        showToast('Não há corridas ENTREGUES nesta loja/mês para emitir NF.', 'warning');
+        return;
+      }
+      const f = fiscalDaEmpresa(empresa);
+      const nf = {
+        id: 'nf-' + Date.now(),
+        lojaId,
+        empresaId: empresa.id,
+        adminLojaId: currentUser.id,
+        donoId: currentUser.id,
+        competencia,
+        status: 'AGUARDANDO_MASTER',
+        numero: null,
+        serie: NF_SERIE,
+        dataEmissao: null,
+        criadoEm: new Date().toISOString(),
+        autorizadoPor: null,
+        autorizadoEm: null,
+        motivoRecusa: null,
+        motivoCancelamento: null,
+        emitente: {
+          razaoSocial: empresa.nome, cnpj: empresa.cnpj,
+          inscricaoMunicipal: f.inscricaoMunicipal, cnae: f.cnae, regime: f.regime,
+          logradouro: f.logradouro, numero: f.numero, complemento: f.complemento,
+          bairro: f.bairro, cidade: f.cidade, uf: f.uf, cep: f.cep,
+          telefone: f.telefone, email: f.email,
+          certificadoNome: f.certificadoNome, certificadoValidade: f.certificadoValidade, certificadoCnpj: f.certificadoCnpj
+        },
+        tomador: { loja: loja.nome, telefone: loja.telefone || '', empresa: empresa.nome, cnpj: empresa.cnpj },
+        resumo
+      };
+      db.notasFiscais.push(nf);
+      saveDB();
+      renderNotasFiscaisView();
+      showToast('Solicitação enviada ao master. Aguarde a autorização para emitir a NF.');
+    }
+
+    function emitirNF(id) {
+      const nf = (db.notasFiscais || []).find(n => n.id === id);
+      if (!nf) return;
+      if (!isMasterSession() && nf.donoId !== donoIdAtual()) {
+        showToast('Acesso negado: esta NF não é da sua loja.', 'error');
+        return;
+      }
+      if (nf.status !== 'AUTORIZADA') {
+        showToast('Só é possível emitir uma NF autorizada pelo master.', 'warning');
+        return;
+      }
+      const empresa = db.empresas.find(e => e.id === nf.empresaId);
+      if (!empresa) { showToast('Empresa emitente não encontrada.', 'error'); return; }
+      if (!Number.isInteger(empresa.proximoNumeroNF) || empresa.proximoNumeroNF < 1) empresa.proximoNumeroNF = 1;
+      nf.numero = empresa.proximoNumeroNF;
+      empresa.proximoNumeroNF += 1;
+      nf.serie = NF_SERIE;
+      nf.dataEmissao = new Date().toISOString();
+      nf.status = 'EMITIDA';
+      saveDB();
+      if (currentView === 'notasfiscais') renderNotasFiscaisView();
+      if (currentView === 'master') renderMasterPanel();
+      gerarNFPDF(nf);
+      showToast(`NF nº ${String(nf.numero).padStart(4, '0')} (série ${nf.serie}) emitida. PDF baixado.`);
+    }
+
+    function baixarNFPDF(id) {
+      const nf = (db.notasFiscais || []).find(n => n.id === id);
+      if (!nf) return;
+      if (nf.status !== 'EMITIDA' || !nf.numero) {
+        showToast('O PDF só está disponível depois da emissão da NF.', 'warning');
+        return;
+      }
+      gerarNFPDF(nf);
+    }
+
+    // ------------------------- Painel Master -------------------------
+    function renderMasterNFs() {
+      if (!isMasterSession()) return;
+      const lista = (db.notasFiscais || []).slice().sort((a, b) => {
+        const ordem = { AGUARDANDO_MASTER: 0, AUTORIZADA: 1, EMITIDA: 2, RECUSADA: 3, CANCELADA: 4, RASCUNHO: 5 };
+        return (ordem[a.status] ?? 9) - (ordem[b.status] ?? 9) || new Date(b.criadoEm) - new Date(a.criadoEm);
+      });
+      const pendentes = lista.filter(nf => nf.status === 'AGUARDANDO_MASTER').length;
+      const badge = document.getElementById('master-nf-pendentes-badge');
+      if (badge) badge.textContent = pendentes + (pendentes === 1 ? ' pendente' : ' pendentes');
+      document.getElementById('list-nfs-master').innerHTML = lista.length ? lista.map(nf => {
+        const lojaNf = db.lojas.find(l => l.id === nf.lojaId);
+        const admin = db.usuarios.find(u => u.id === (nf.adminLojaId || nf.donoId));
+        const motivo = nf.status === 'RECUSADA' && nf.motivoRecusa
+          ? `<span class="block text-xs text-red-600 mt-1">Motivo da recusa: ${escapeHtml(nf.motivoRecusa)}</span>`
+          : nf.status === 'CANCELADA' && nf.motivoCancelamento
+            ? `<span class="block text-xs text-slate-500 mt-1">Motivo do cancelamento: ${escapeHtml(nf.motivoCancelamento)}</span>` : '';
+        const acoes = nf.status === 'AGUARDANDO_MASTER'
+          ? `<button onclick="autorizarNF('${nf.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold">Autorizar</button>
+             <button onclick="recusarNF('${nf.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold">Recusar</button>`
+          : (nf.status === 'AUTORIZADA' || nf.status === 'EMITIDA')
+            ? `${nf.status === 'EMITIDA' ? `<button onclick="baixarNFPDF('${nf.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold">Baixar PDF</button>` : ''}
+               <button onclick="cancelarNF('${nf.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Cancelar NF</button>`
+            : '<span class="text-xs text-slate-400">—</span>';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-bold text-slate-900">${nf.numero ? 'NF nº ' + String(nf.numero).padStart(4, '0') + ' — Série ' + nf.serie : 'Sem número'}</td>
+            <td class="py-3 px-4">
+              <span class="font-semibold text-slate-800">${escapeHtml(lojaNf ? lojaNf.nome : '—')}</span>
+              <span class="block text-xs text-slate-500">Emitente: ${escapeHtml(nf.emitente ? nf.emitente.razaoSocial : '—')} — CNPJ ${escapeHtml(nf.emitente ? nf.emitente.cnpj : '—')}</span>
+              ${nfDetalheHtml(nf)}
+            </td>
+            <td class="py-3 px-4 text-slate-600">${escapeHtml(admin ? admin.nome : '—')}</td>
+            <td class="py-3 px-4 text-slate-600">${competenciaLabel(nf.competencia)}</td>
+            <td class="py-3 px-4 font-semibold text-slate-800">${nf.resumo ? nf.resumo.quantidadeCorridas : '—'}</td>
+            <td class="py-3 px-4 font-bold text-emerald-700">${nf.resumo ? formatBRL(nf.resumo.totalTaxas) : '—'}</td>
+            <td class="py-3 px-4">${nfBadge(nf)}${motivo}</td>
+            <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">${acoes}</td>
+          </tr>`;
+      }).join('') : '<tr><td colspan="8" class="py-6 px-4 text-center text-slate-500">Nenhuma NF solicitada ainda.</td></tr>';
+    }
+
+    function autorizarNF(id) {
+      if (!isMasterSession()) { showToast('Acesso negado: apenas o login master autoriza NFs.', 'error'); return; }
+      const nf = (db.notasFiscais || []).find(n => n.id === id);
+      if (!nf || nf.status !== 'AGUARDANDO_MASTER') return;
+      nf.status = 'AUTORIZADA';
+      nf.autorizadoPor = MASTER_NAME;
+      nf.autorizadoEm = new Date().toISOString();
+      nf.motivoRecusa = null;
+      saveDB();
+      renderMasterPanel();
+      showToast('NF autorizada. O admin da loja já pode emitir.');
+    }
+
+    function recusarNF(id) {
+      if (!isMasterSession()) { showToast('Acesso negado: apenas o login master recusa NFs.', 'error'); return; }
+      const nf = (db.notasFiscais || []).find(n => n.id === id);
+      if (!nf || nf.status !== 'AGUARDANDO_MASTER') return;
+      const motivo = prompt('Motivo da recusa (será mostrado ao admin da loja):');
+      if (motivo === null) return;
+      if (!motivo.trim()) { showToast('Informe o motivo da recusa.', 'warning'); return; }
+      nf.status = 'RECUSADA';
+      nf.motivoRecusa = motivo.trim();
+      saveDB();
+      renderMasterPanel();
+      showToast('NF recusada com motivo registrado.', 'warning');
+    }
+
+    function cancelarNF(id) {
+      if (!isMasterSession()) { showToast('Acesso negado: apenas o login master cancela NFs.', 'error'); return; }
+      const nf = (db.notasFiscais || []).find(n => n.id === id);
+      if (!nf || !['AGUARDANDO_MASTER', 'AUTORIZADA', 'EMITIDA'].includes(nf.status)) return;
+      const motivo = prompt('Motivo do cancelamento (fica registrado na NF):');
+      if (motivo === null) return;
+      if (!motivo.trim()) { showToast('Informe o motivo do cancelamento.', 'warning'); return; }
+      nf.status = 'CANCELADA';
+      nf.motivoCancelamento = motivo.trim();
+      saveDB();
+      renderMasterPanel();
+      showToast('NF cancelada com motivo registrado.', 'warning');
+    }
+
+    // ------------------------- Dados fiscais do MEI -------------------------
+    let fiscalEmpresaSelecionada = null;
+
+    function renderFiscalForm() {
+      const sel = document.getElementById('fisc-empresa');
+      if (!sel) return;
+      const lista = empresasVisiveis();
+      sel.innerHTML = lista.map(e => `<option value="${e.id}">${escapeHtml(e.nome)}</option>`).join('');
+      if (!lista.length) {
+        fiscalEmpresaSelecionada = null;
+        document.getElementById('fisc-status').textContent = 'Cadastre uma empresa antes de preencher os dados fiscais.';
+        return;
+      }
+      if (!fiscalEmpresaSelecionada || !lista.some(e => e.id === fiscalEmpresaSelecionada)) {
+        fiscalEmpresaSelecionada = lista[0].id;
+      }
+      sel.value = fiscalEmpresaSelecionada;
+      preencherFiscalCampos();
+    }
+
+    function preencherFiscalCampos() {
+      const sel = document.getElementById('fisc-empresa');
+      if (!sel || !sel.value) return;
+      const emp = empresasVisiveis().find(e => e.id === sel.value);
+      if (!emp) return;
+      fiscalEmpresaSelecionada = emp.id;
+      const f = fiscalDaEmpresa(emp);
+      const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+      set('fisc-cnpj', emp.cnpj);
+      set('fisc-inscricao', f.inscricaoMunicipal);
+      set('fisc-cnae', f.cnae);
+      set('fisc-logradouro', f.logradouro);
+      set('fisc-numero', f.numero);
+      set('fisc-complemento', f.complemento);
+      set('fisc-bairro', f.bairro);
+      set('fisc-cidade', f.cidade);
+      set('fisc-uf', f.uf);
+      set('fisc-cep', f.cep);
+      set('fisc-telefone', f.telefone);
+      set('fisc-email', f.email);
+      set('fisc-cert-nome', f.certificadoNome);
+      set('fisc-cert-validade', f.certificadoValidade);
+      set('fisc-cert-cnpj', f.certificadoCnpj);
+      const statusEl = document.getElementById('fisc-status');
+      if (fiscalCompleto(emp)) {
+        statusEl.innerHTML = '<span class="text-emerald-700">Cadastro fiscal completo — a empresa já pode solicitar NF.</span>';
+      } else {
+        statusEl.innerHTML = `<span class="text-amber-700">Cadastro fiscal incompleto — falta: ${escapeHtml(camposFiscaisFaltando(emp).join(', '))}.</span>`;
+      }
+    }
+
+    function salvarFiscal() {
+      const sel = document.getElementById('fisc-empresa');
+      if (!sel || !sel.value) { showToast('Escolha uma empresa.', 'warning'); return; }
+      const emp = db.empresas.find(e => e.id === sel.value);
+      if (!emp || (!isMasterSession() && !pertenceAoLoginAtual(emp))) {
+        showToast('Acesso negado: esta empresa não é sua.', 'error');
+        return;
+      }
+      const f = fiscalDaEmpresa(emp);
+      const get = id => document.getElementById(id).value.trim();
+      emp.cnpj = get('fisc-cnpj');
+      f.inscricaoMunicipal = get('fisc-inscricao');
+      f.cnae = get('fisc-cnae');
+      f.regime = 'SIMEI';
+      f.logradouro = get('fisc-logradouro');
+      f.numero = get('fisc-numero');
+      f.complemento = get('fisc-complemento');
+      f.bairro = get('fisc-bairro');
+      f.cidade = get('fisc-cidade');
+      f.uf = get('fisc-uf').toUpperCase();
+      f.cep = get('fisc-cep');
+      f.telefone = get('fisc-telefone');
+      f.email = get('fisc-email');
+      f.certificadoNome = get('fisc-cert-nome');
+      f.certificadoValidade = document.getElementById('fisc-cert-validade').value;
+      f.certificadoCnpj = get('fisc-cert-cnpj');
+      saveDB();
+      renderCadastrosView();
+      showToast(fiscalCompleto(emp)
+        ? 'Dados fiscais salvos. Cadastro fiscal completo — já dá para solicitar NF.'
+        : 'Dados fiscais salvos, mas o cadastro ainda está incompleto (veja os campos que faltam).', fiscalCompleto(emp) ? 'success' : 'warning');
+    }
+
+    // ------------------------- PDF da NF (jsPDF) -------------------------
+    function gerarNFPDF(nf) {
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const W = 210;
+        const margem = 14;
+        const emit = nf.emitente || {};
+        const tom = nf.tomador || {};
+        const resumo = nf.resumo || { quantidadeCorridas: 0, totalTaxas: 0, totalMotoboys: 0, ticketMedio: 0, detalhe: [] };
+        const numeroFmt = String(nf.numero).padStart(4, '0');
+
+        // Cabeçalho
+        doc.setFillColor(15, 23, 42);
+        doc.rect(0, 0, W, 24, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(15);
+        doc.setFont('helvetica', 'bold');
+        doc.text('JC Emp Gestor — Nota Fiscal de Serviço', margem, 10);
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`NF nº ${numeroFmt} — Série ${nf.serie}  |  Competência: ${competenciaLabel(nf.competencia)}`, margem, 18);
+
+        let y = 32;
+        // Aviso em destaque
+        doc.setDrawColor(220, 38, 38);
+        doc.setLineWidth(0.6);
+        doc.setFillColor(254, 242, 242);
+        const avisoLinhas = doc.splitTextToSize(NF_AVISO, W - margem * 2 - 6);
+        const avisoAltura = 6 + avisoLinhas.length * 5;
+        doc.roundedRect(margem, y, W - margem * 2, avisoAltura, 2, 2, 'FD');
+        doc.setTextColor(153, 27, 27);
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'bold');
+        doc.text(avisoLinhas, margem + 3, y + 5);
+        y += avisoAltura + 6;
+
+        const bloco = (titulo, linhas) => {
+          doc.setTextColor(15, 23, 42);
+          doc.setFontSize(11);
+          doc.setFont('helvetica', 'bold');
+          doc.text(titulo, margem, y);
+          y += 6;
+          doc.setFontSize(9.5);
+          doc.setFont('helvetica', 'normal');
+          linhas.forEach(l => { doc.text(l, margem, y); y += 5; });
+          y += 3;
+        };
+        const enderecoEmit = [emit.logradouro, emit.numero ? 'nº ' + emit.numero : '', emit.complemento || '', emit.bairro || '', emit.cidade && emit.uf ? emit.cidade + '/' + emit.uf : '', emit.cep ? 'CEP ' + emit.cep : ''].filter(Boolean).join(', ');
+        bloco('Emitente (MEI)', [
+          `${emit.razaoSocial || '—'} — CNPJ: ${emit.cnpj || '—'}`,
+          `Inscrição municipal: ${emit.inscricaoMunicipal || '—'}  |  CNAE: ${emit.cnae || '—'}  |  Regime: ${emit.regime === 'SIMEI' ? 'SIMEI — MEI (Simples Nacional)' : (emit.regime || '—')}`,
+          enderecoEmit || 'Endereço não informado',
+          `Telefone: ${emit.telefone || '—'}  |  E-mail: ${emit.email || '—'}`
+        ]);
+        bloco('Tomador (loja/empresa contratante)', [
+          `${tom.loja || '—'} — Empresa vinculada: ${tom.empresa || '—'}`,
+          `CNPJ da empresa vinculada: ${tom.cnpj || '—'}`,
+          `Telefone da loja: ${tom.telefone || '—'}`
+        ]);
+
+        doc.autoTable({
+          startY: y,
+          head: [['Descrição do serviço', 'Qtd.', 'Valor total']],
+          body: [[`Serviços de entrega — ${competenciaLabel(nf.competencia)} — ${resumo.quantidadeCorridas} corridas`, String(resumo.quantidadeCorridas), formatBRL(resumo.totalTaxas)]],
+          styles: { fontSize: 9.5, cellPadding: 3 },
+          headStyles: { fillColor: [234, 88, 12], textColor: 255, fontStyle: 'bold' }
+        });
+        y = doc.lastAutoTable.finalY + 6;
+
+        doc.setTextColor(15, 23, 42);
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Totais', margem, y);
+        y += 6;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        [`Total das taxas (base da NF): ${formatBRL(resumo.totalTaxas)}`,
+         `Total a pagar aos motoboys: ${formatBRL(resumo.totalMotoboys)}`,
+         `Ticket médio por corrida: ${formatBRL(resumo.ticketMedio)}`,
+         `Data de emissão: ${nf.dataEmissao ? formatDateTime(nf.dataEmissao) : '—'}`,
+         `Autorizada por: ${nf.autorizadoPor || '—'}${nf.autorizadoEm ? ' em ' + formatDateTime(nf.autorizadoEm) : ''}`
+        ].forEach(l => { doc.text(l, margem, y); y += 5; });
+        y += 4;
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.text('Anexo — detalhamento por corrida', margem, y);
+        y += 3;
+        doc.autoTable({
+          startY: y,
+          head: [['Pedido', 'Código', 'Data / Hora', 'Motoboy', 'Bairro', 'Taxa', 'Repasse']],
+          body: resumo.detalhe.map(d => ['#' + d.numeroPedido, d.codigoPedido, formatDateTime(d.data), d.motoboy, d.bairro, formatBRL(d.valorTaxa), formatBRL(d.valorMotoboy)]),
+          styles: { fontSize: 8.5, cellPadding: 2.5 },
+          headStyles: { fillColor: [15, 23, 42], textColor: 255, fontStyle: 'bold' },
+          alternateRowStyles: { fillColor: [248, 250, 252] }
+        });
+        y = doc.lastAutoTable.finalY + 8;
+        if (y > 275) { doc.addPage(); y = 20; }
+        doc.setTextColor(153, 27, 27);
+        doc.setFontSize(8.5);
+        doc.setFont('helvetica', 'bold');
+        doc.text(doc.splitTextToSize(NF_AVISO, W - margem * 2), margem, y);
+
+        doc.save(`NF-${nf.serie}-${numeroFmt}-${nf.competencia}.pdf`);
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao gerar o PDF da NF. Tente novamente.', 'error');
+      }
     }
 
     // =========================================================================
@@ -3234,7 +4085,7 @@
         doc.setTextColor(255, 255, 255);
         doc.setFontSize(16);
         doc.setFont('helvetica', 'bold');
-        doc.text('JC Emp Gestor v1.4 — ' + lastReportExportData.title, 14, 12);
+        doc.text('JC Emp Gestor v1.5 — ' + lastReportExportData.title, 14, 12);
 
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
@@ -3249,7 +4100,7 @@
           alternateRowStyles: { fillColor: [248, 250, 252] }
         });
 
-        const fileName = `relatorio-jc-emp-gestor-v1.4-${new Date().toISOString().slice(0, 10)}.pdf`;
+        const fileName = `relatorio-jc-emp-gestor-v1.5-${new Date().toISOString().slice(0, 10)}.pdf`;
         doc.save(fileName);
         showToast(`PDF "${fileName}" gerado e baixado com sucesso!`);
       } catch (err) {
