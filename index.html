@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JC Emp Gestor v1.6 — Gestão de Despacho e Entregas</title>
+  <title>JC Emp Gestor v1.7 — Gestão de Despacho e Entregas</title>
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -179,7 +179,7 @@
         </div>
         <div class="flex items-center justify-center gap-2">
           <h1 class="text-2xl font-extrabold text-white tracking-tight">JC Emp Gestor</h1>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.6</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.7</span>
         </div>
         <p class="text-slate-400 text-sm mt-1">Central de Despacho e Controle de Entregas</p>
       </div>
@@ -417,7 +417,7 @@
         <div>
           <div class="flex items-center gap-1.5">
             <span class="font-bold text-base leading-tight">JC Emp Gestor</span>
-            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.6</span>
+            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.7</span>
           </div>
           <span class="text-[11px] text-slate-400 block" id="mobile-user-role">Administrador</span>
         </div>
@@ -442,7 +442,7 @@
             <div>
               <div class="flex items-center gap-2">
                 <h2 class="font-extrabold text-white text-base tracking-tight leading-none">JC Emp Gestor</h2>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.6</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.7</span>
               </div>
               <span class="text-xs text-slate-400 mt-1 block">Despacho & Logística</span>
             </div>
@@ -556,7 +556,7 @@
         </button>
 
         <div class="pt-1 text-center">
-          <span class="text-[11px] text-slate-500 font-medium">JC Emp Gestor • Versão 1.5</span>
+          <span class="text-[11px] text-slate-500 font-medium">JC Emp Gestor • Versão 1.7</span>
         </div>
       </div>
     </aside>
@@ -900,14 +900,14 @@
             <button onclick="switchCadastroTab('motoboys')" data-cad-tab="motoboys" class="cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2">
               <i data-lucide="bike" class="w-4 h-4"></i> Motoboys
             </button>
-            <button onclick="switchCadastroTab('empresas')" data-cad-tab="empresas" class="cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2">
+            <button id="cad-tab-btn-empresas" onclick="switchCadastroTab('empresas')" data-cad-tab="empresas" class="cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2">
               <i data-lucide="building-2" class="w-4 h-4"></i> Empresas
             </button>
             <button onclick="switchCadastroTab('lojas')" data-cad-tab="lojas" class="cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2">
               <i data-lucide="store" class="w-4 h-4"></i> Lojas
             </button>
             <button id="cad-tab-btn-usuarios" onclick="switchCadastroTab('usuarios')" data-cad-tab="usuarios" class="cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2">
-              <i data-lucide="shield" class="w-4 h-4"></i> Admins da Loja
+              <i data-lucide="shield" class="w-4 h-4"></i> <span id="cad-tab-usuarios-label">Admins da Loja</span>
             </button>
             <button onclick="switchCadastroTab('bairros')" data-cad-tab="bairros" class="cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2">
               <i data-lucide="map-pin" class="w-4 h-4"></i> Bairros e Taxas
@@ -1142,7 +1142,8 @@
         <!-- ABA 4: ADMINS DA LOJA / CLIENTES (SÓ MASTER) -->
         <div id="tab-usuarios" class="cad-tab-content hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 h-fit">
-            <h2 class="text-lg font-bold text-slate-900 mb-4">Novo Admin da Loja</h2>
+            <h2 id="usuarios-form-title" class="text-lg font-bold text-slate-900 mb-4">Novo Admin da Loja</h2>
+            <p id="usuarios-form-note" class="text-xs text-slate-500 mb-4"></p>
             <form id="form-cad-usuario" class="space-y-4">
               <div>
                 <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Nome *</label>
@@ -1170,7 +1171,7 @@
 
           <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
             <div class="p-5 border-b border-slate-100">
-              <h2 class="text-lg font-bold text-slate-900">Admins da Loja</h2>
+              <h2 id="usuarios-list-title" class="text-lg font-bold text-slate-900">Admins da Loja</h2>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
@@ -1909,8 +1910,10 @@
         if (!e.fiscal.regime) e.fiscal.regime = 'SIMEI';
         if (!Number.isInteger(e.proximoNumeroNF) || e.proximoNumeroNF < 1) e.proximoNumeroNF = 1;
       });
-      const adminsLoja = database.usuarios.filter(u => emailDe(u) !== MASTER_EMAIL);
-      adminsLoja.forEach(u => { u.role = 'ADMIN_LOJA'; if (!u.tipo) u.tipo = 'LOJA'; });
+      // GESTOR é papel próprio (operador da loja, cadastrado pelo admin):
+      // nunca vira Admin da Loja nesta migração.
+      const adminsLoja = database.usuarios.filter(u => emailDe(u) !== MASTER_EMAIL && u.role !== 'GESTOR');
+      adminsLoja.forEach(u => { if (u.role === 'ADMIN' || u.role === 'MASTER') u.role = 'ADMIN_LOJA'; if (!u.tipo) u.tipo = 'LOJA'; });
       database.lojas.forEach(l => {
         if (!l.donoId && l.criadoPorId) l.donoId = l.criadoPorId;
         if (l.donoId && !l.criadoPorId) l.criadoPorId = l.donoId;
@@ -2030,8 +2033,24 @@
     // Isolamento multi-usuários: cada admin da loja só enxerga os
     // registros com o seu donoId. A sessão master é só painel
     // administrativo (e relatórios de faturamento de todos).
+    function isGestor() {
+      return !!currentUser && currentUser.role === 'GESTOR';
+    }
+    function isAdminLoja() {
+      return !!currentUser && !isMasterSession() && currentUser.role === 'ADMIN_LOJA';
+    }
+    function rotuloPerfil(user) {
+      if (!user) return '';
+      if (isMasterUser(user)) return 'Master';
+      if (user.role === 'GESTOR') return 'Gestor';
+      return 'Admin da Loja';
+    }
+    // Gestor opera dentro da loja do admin que o cadastrou: o dono dos
+    // registros que ele vê e cria é o admin (donoId), não o próprio gestor.
     function donoIdAtual() {
-      return currentUser && !isMasterSession() ? currentUser.id : null;
+      if (!currentUser || isMasterSession()) return null;
+      if (currentUser.role === 'GESTOR') return currentUser.donoId || currentUser.id;
+      return currentUser.id;
     }
     function pertenceAoLoginAtual(registro) {
       const dono = donoIdAtual();
@@ -2158,7 +2177,7 @@
           return;
         }
         if (statusAcesso !== 'LIBERADO') {
-          errText.textContent = 'Seu acesso de admin da loja foi desativado pelo login master. Entre em contato para reativar.';
+          errText.textContent = 'Seu acesso foi desativado pelo login master. Entre em contato para reativar.';
           errBox.classList.remove('hidden');
           return;
         }
@@ -2666,7 +2685,7 @@
       document.getElementById('app-shell').classList.remove('hidden');
 
       if (isMasterSession()) currentUser.nome = MASTER_NAME;
-      const roleLabel = isMasterSession() ? 'Master' : 'Admin da Loja';
+      const roleLabel = isMasterSession() ? 'Master' : (isGestor() ? 'Gestor' : 'Admin da Loja');
       document.getElementById('sidebar-user-name').textContent = currentUser.nome;
       document.getElementById('sidebar-user-badge').textContent = roleLabel;
       document.getElementById('mobile-user-role').textContent = `${currentUser.nome} (${roleLabel})`;
@@ -2676,19 +2695,19 @@
       if (isMasterSession()) {
         setReportPreset('semanal');
       }
-      navigateTo(isMasterSession() ? 'master' : 'dashboard');
+      navigateTo(isMasterSession() ? 'master' : (isGestor() ? 'despacho' : 'dashboard'));
       if (getToken()) iniciarPolling();
     }
 
     function applyRolePermissions() {
-      const isAdminLoja = !isMasterSession();
+      const gestor = isGestor();
+      const adminLoja = isAdminLoja();
 
-      // 1. Relatórios: admin da loja vê só os dele; master vê o
-      // faturamento de todos. Menu e atalho visíveis para os dois.
+      // Gestor não vê Relatórios (nem o atalho de relatórios do dashboard).
       const navRelatorios = document.getElementById('nav-btn-relatorios');
-      if (navRelatorios) navRelatorios.classList.remove('hidden');
+      if (navRelatorios) navRelatorios.classList.toggle('hidden', gestor);
       const dashBtnRelatorios = document.getElementById('dash-btn-relatorios');
-      if (dashBtnRelatorios) dashBtnRelatorios.classList.remove('hidden');
+      if (dashBtnRelatorios) dashBtnRelatorios.classList.toggle('hidden', gestor);
 
       // 3. Ranking de motoboys do próprio admin da loja
       const rankingCard = document.getElementById('dashboard-ranking-card');
@@ -2713,17 +2732,46 @@
         if (el) el.classList.toggle('hidden', isMasterSession());
       });
 
-      // 6. Aba de Cadastro de Admins da Loja
+      // Gestor: sem Dashboard, Relatórios, Notas Fiscais e sem Restaurar
+      // Dados Demo (restaurar apagaria os dados do admin da loja).
+      ['nav-btn-dashboard', 'nav-btn-relatorios', 'nav-btn-notasfiscais', 'btn-reset-demo'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && gestor) el.classList.add('hidden');
+      });
+
+      // Aba de usuários: master cadastra admins da loja; admin da loja
+      // cadastra gestores. Gestor não gerencia usuários.
       const cadTabUsuarios = document.getElementById('cad-tab-btn-usuarios');
-      const tabUsuariosContent = document.getElementById('tab-usuarios');
       if (cadTabUsuarios) {
-        cadTabUsuarios.classList.toggle('hidden', isAdminLoja);
+        cadTabUsuarios.classList.toggle('hidden', gestor);
       }
-      if (isAdminLoja && tabUsuariosContent) {
-        tabUsuariosContent.classList.add('hidden');
-        if (currentCadastroTab === 'usuarios') {
-          currentCadastroTab = 'motoboys';
-        }
+      // Aba de empresas: só admin da loja. Gestor não cadastra empresa.
+      const cadTabEmpresas = document.getElementById('cad-tab-btn-empresas');
+      if (cadTabEmpresas) {
+        cadTabEmpresas.classList.toggle('hidden', gestor);
+      }
+      if (gestor && (currentCadastroTab === 'usuarios' || currentCadastroTab === 'empresas')) {
+        currentCadastroTab = 'motoboys';
+      }
+
+      // Textos e opções do cadastro de usuários conforme quem está logado.
+      const tabUsuariosLabel = document.getElementById('cad-tab-usuarios-label');
+      const formTitle = document.getElementById('usuarios-form-title');
+      const listTitle = document.getElementById('usuarios-list-title');
+      const formNote = document.getElementById('usuarios-form-note');
+      const roleSelect = document.getElementById('usr-role');
+      if (isMasterSession()) {
+        if (tabUsuariosLabel) tabUsuariosLabel.textContent = 'Admins da Loja';
+        if (formTitle) formTitle.textContent = 'Novo Admin da Loja';
+        if (listTitle) listTitle.textContent = 'Admins da Loja';
+        if (formNote) formNote.textContent = '';
+        if (roleSelect) roleSelect.innerHTML = '<option value="ADMIN_LOJA">Admin da Loja</option>';
+      } else if (adminLoja) {
+        if (tabUsuariosLabel) tabUsuariosLabel.textContent = 'Gestores';
+        if (formTitle) formTitle.textContent = 'Novo Gestor';
+        if (listTitle) listTitle.textContent = 'Gestores da Loja';
+        if (formNote) formNote.textContent = 'O gestor opera o sistema da sua loja: despacho, motoboys, lojas, bairros e taxas. Ele não vê dashboard, relatórios, notas fiscais nem empresas, e não cadastra outros usuários.';
+        if (roleSelect) roleSelect.innerHTML = '<option value="GESTOR">Gestor</option>';
       }
     }
 
@@ -2731,7 +2779,11 @@
       const isAdminLoja = !isMasterSession();
       if (view === 'master' && !isMasterSession()) {
         showToast('Acesso restrito: o Painel Master é exclusivo do Acesso Master.', 'warning');
-        view = 'dashboard';
+        view = isGestor() ? 'despacho' : 'dashboard';
+      }
+      if (isGestor() && ['dashboard', 'relatorios', 'notasfiscais', 'master'].includes(view)) {
+        showToast('Acesso restrito: o gestor não tem acesso a esta tela.', 'warning');
+        view = 'despacho';
       }
       if (isMasterSession() && !['master', 'relatorios'].includes(view)) {
         view = 'master';
@@ -2763,7 +2815,7 @@
       if (view === 'dashboard') renderDashboard();
       if (view === 'despacho') renderDespachoView();
       if (view === 'cadastros') {
-        if (isAdminLoja && currentCadastroTab === 'usuarios') {
+        if (isGestor() && ['usuarios', 'empresas'].includes(currentCadastroTab)) {
           switchCadastroTab('motoboys');
         } else {
           switchCadastroTab(currentCadastroTab);
@@ -2796,7 +2848,7 @@
     document.getElementById('btn-mobile-menu').addEventListener('click', () => toggleMobileSidebar(true));
 
     function resetDemoData() {
-      if (isMasterSession() || !currentUser) return;
+      if (isMasterSession() || !currentUser || isGestor()) return;
       // Multi-usuários: restaurar demo substitui só os registros do
       // admin da loja logado, sem apagar os de outros admins.
       const demo = JSON.parse(JSON.stringify(DEFAULT_DB));
@@ -3043,7 +3095,8 @@
         status: 'EM_ROTA',
         motivoCancelamento: '',
         despachadoEm: new Date().toISOString(),
-        donoId: currentUser.id
+        criadoPorId: currentUser.id,
+        donoId: donoIdAtual()
       };
 
       db.pedidos.unshift(novoPedido);
@@ -3241,8 +3294,8 @@
     // 6. TELA 4: CENTRAL DE CADASTROS (5 ABAS)
     // =========================================================================
     function switchCadastroTab(tabName) {
-      if (!isMasterSession() && tabName === 'usuarios') {
-        showToast('Acesso restrito: admins da loja não gerenciam usuários. Quem ativa/desativa admins é o login master.', 'warning');
+      if (isGestor() && (tabName === 'usuarios' || tabName === 'empresas')) {
+        showToast('Acesso restrito: o gestor não cadastra empresas nem usuários.', 'warning');
         tabName = 'motoboys';
       }
 
@@ -3253,7 +3306,7 @@
 
       document.querySelectorAll('.cad-tab-btn').forEach(btn => {
         const key = btn.getAttribute('data-cad-tab');
-        if (!isMasterSession() && key === 'usuarios') return;
+        if (isGestor() && (key === 'usuarios' || key === 'empresas')) return;
         const active = key === tabName;
         btn.className = active
           ? 'cad-tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2 bg-brand-600 text-white shadow-sm'
@@ -3332,14 +3385,18 @@
         `;
       }).join('');
 
-      // 4. Lista Usuários (só sessão master; admin da loja não vê outros logins)
-      document.getElementById('list-usuarios').innerHTML = (isMasterSession() ? db.usuarios : []).map(u => `
+      // 4. Lista Usuários: master vê todos; admin da loja vê só os
+      // gestores que ele cadastrou; gestor não chega aqui.
+      const usuariosLista = isMasterSession()
+        ? db.usuarios
+        : (isAdminLoja() ? db.usuarios.filter(u => u.role === 'GESTOR' && u.donoId === currentUser.id) : []);
+      document.getElementById('list-usuarios').innerHTML = usuariosLista.map(u => `
         <tr class="hover:bg-slate-50">
           <td class="py-3 px-4 font-semibold text-slate-800">${u.nome}</td>
           <td class="py-3 px-4 text-slate-600">${u.email}</td>
           <td class="py-3 px-4">
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${u.role === 'MASTER' ? 'bg-slate-900 text-white' : 'bg-blue-50 text-blue-700'}">
-              ${u.role === 'MASTER' ? 'Master' : 'Admin da Loja'}
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${u.role === 'MASTER' ? 'bg-slate-900 text-white' : (u.role === 'GESTOR' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700')}">
+              ${rotuloPerfil(u)}
             </span>
           </td>
           <td class="py-3 px-4 text-right">
@@ -3385,7 +3442,8 @@
         placa: document.getElementById('mot-placa').value.trim().toUpperCase(),
         valorCorrida: valorRaw !== '' ? parseFloat(valorRaw) : null,
         ativo: true,
-        donoId: currentUser.id
+        criadoPorId: currentUser.id,
+        donoId: donoIdAtual()
       });
       saveDB();
       this.reset();
@@ -3393,9 +3451,13 @@
       showToast('Motoboy cadastrado com sucesso!');
     });
 
-    // Submit Empresa
+    // Submit Empresa (só admin da loja; gestor não cadastra empresa)
     document.getElementById('form-cad-empresa').addEventListener('submit', function (e) {
       e.preventDefault();
+      if (isGestor()) {
+        showToast('Acesso negado: o gestor não cadastra empresas.', 'error');
+        return;
+      }
       db.empresas.push({
         id: 'emp-' + Date.now(),
         nome: document.getElementById('emp-nome').value.trim(),
@@ -3429,7 +3491,7 @@
         empresaId,
         telefone: document.getElementById('loj-telefone').value.trim(),
         criadoPorId: currentUser ? currentUser.id : null,
-        donoId: currentUser ? currentUser.id : null
+        donoId: donoIdAtual()
       });
       saveDB();
       this.reset();
@@ -3437,14 +3499,20 @@
       showToast('Loja cadastrada com sucesso!');
     });
 
-    // Submit Usuário (Admin da Loja)
+    // Submit Usuário: master cadastra Admin da Loja; admin da loja
+    // cadastra Gestor (vinculado ao admin, já liberado para operar).
     document.getElementById('form-cad-usuario').addEventListener('submit', function (e) {
       e.preventDefault();
-      if (!isMasterSession()) {
-        showToast('Acesso negado: apenas o Acesso Master pode cadastrar usuários.', 'error');
+      if (isGestor()) {
+        showToast('Acesso negado: o gestor não cadastra usuários.', 'error');
         return;
       }
       const email = document.getElementById('usr-email').value.trim();
+      const senha = document.getElementById('usr-senha').value;
+      if (senha.length < 4) {
+        showToast('A senha precisa ter pelo menos 4 caracteres.', 'error');
+        return;
+      }
       if (emailNormalizado(email) === MASTER_EMAIL) {
         showToast('Este e-mail é o Acesso Master e não pode ser cadastrado como cliente.', 'error');
         return;
@@ -3453,12 +3521,34 @@
         showToast('Já existe um usuário com este e-mail/código.', 'error');
         return;
       }
+      if (isMasterSession()) {
+        db.usuarios.push({
+          id: 'usr-' + Date.now(),
+          nome: document.getElementById('usr-nome').value.trim(),
+          email,
+          senha,
+          role: 'ADMIN_LOJA', // admin da loja nunca vira master
+          tipo: 'LOJA',
+          ativo: true,
+          statusAcesso: 'LIBERADO',
+          criadoEm: new Date().toISOString()
+        });
+        saveDB();
+        this.reset();
+        renderCadastrosView();
+        showToast('Admin da Loja cadastrado com sucesso!');
+        return;
+      }
+      // Gestor do admin logado: donoId é o admin; entra direto, sem
+      // precisar de ativação do master (o admin é quem o cadastrou).
       db.usuarios.push({
-        id: 'usr-' + Date.now(),
+        id: 'usr-gestor-' + Date.now(),
         nome: document.getElementById('usr-nome').value.trim(),
         email,
-        senha: document.getElementById('usr-senha').value,
-        role: 'ADMIN_LOJA', // admin da loja nunca vira master
+        senha,
+        role: 'GESTOR',
+        tipo: 'GESTOR',
+        donoId: currentUser.id,
         ativo: true,
         statusAcesso: 'LIBERADO',
         criadoEm: new Date().toISOString()
@@ -3466,7 +3556,7 @@
       saveDB();
       this.reset();
       renderCadastrosView();
-      showToast('Admin da Loja cadastrado com sucesso!');
+      showToast('Gestor cadastrado com sucesso! Ele já pode entrar com este e-mail e senha.');
     });
 
     // Submit Bairro e Taxa
@@ -3476,7 +3566,8 @@
         id: 'bai-' + Date.now(),
         nome: document.getElementById('bai-nome').value.trim(),
         taxa: parseFloat(document.getElementById('bai-taxa').value),
-        donoId: currentUser.id
+        criadoPorId: currentUser.id,
+        donoId: donoIdAtual()
       });
       saveDB();
       this.reset();
@@ -3495,9 +3586,13 @@
     }
 
     function removeEntity(collection, id) {
-      if (!isMasterSession() && collection === 'usuarios') {
-        showToast('Acesso negado: apenas o Acesso Master pode excluir usuários.', 'error');
-        return;
+      if (collection === 'usuarios' && !isMasterSession()) {
+        // Admin da loja só exclui os gestores que ele cadastrou.
+        const alvoPermissao = db.usuarios.find(item => item.id === id);
+        if (!alvoPermissao || alvoPermissao.role !== 'GESTOR' || alvoPermissao.donoId !== currentUser?.id) {
+          showToast('Acesso negado: você só pode excluir os gestores da sua loja.', 'error');
+          return;
+        }
       }
       if (collection === 'usuarios') {
         const alvo = db.usuarios.find(item => item.id === id);
@@ -3507,7 +3602,9 @@
         }
       }
       const idx = db[collection].findIndex(item =>
-        item.id === id && (collection === 'usuarios' ? isMasterSession() : pertenceAoLoginAtual(item)));
+        item.id === id && (collection === 'usuarios'
+          ? (isMasterSession() || (item.role === 'GESTOR' && item.donoId === currentUser?.id))
+          : pertenceAoLoginAtual(item)));
       if (idx !== -1) {
         db[collection].splice(idx, 1);
         saveDB();
@@ -3549,7 +3646,8 @@
       });
       document.getElementById('list-clientes-master').innerHTML = clientes.length ? clientes.map(u => {
         const status = getStatusAcesso(u);
-        const lojasCliente = db.lojas.filter(l => l.donoId === u.id || l.criadoPorId === u.id);
+        const donoEfetivo = u.role === 'GESTOR' ? (u.donoId || u.id) : u.id;
+        const lojasCliente = db.lojas.filter(l => l.donoId === donoEfetivo || l.criadoPorId === donoEfetivo);
         const qtdLojas = lojasCliente.length;
         const idsLojasCliente = new Set(lojasCliente.map(l => l.id));
         const faturamento = (db.pedidos || [])
@@ -3567,7 +3665,7 @@
           <tr class="hover:bg-slate-50">
             <td class="py-3 px-4">
               <span class="font-semibold text-slate-800">${escapeHtml(u.nome)}</span>
-              <span class="block text-xs text-slate-500">Admin da Loja</span>
+              <span class="block text-xs text-slate-500">${rotuloPerfil(u)}</span>
               ${codigoRecuperacaoValido(u)
                 ? `<span class="block text-xs font-semibold text-amber-700">Código de recuperação: ${escapeHtml(u.codigoRecuperacao)} (24h)</span>`
                 : `<button onclick="gerarCodigoMaster('${u.id}')" class="block text-xs font-semibold text-brand-700 hover:underline">Gerar código de recuperação</button>`}
@@ -3847,6 +3945,10 @@
     }
 
     function solicitarNF() {
+      if (isGestor()) {
+        showToast('Acesso negado: o gestor não emite notas fiscais.', 'error');
+        return;
+      }
       if (isMasterSession()) {
         showToast('A solicitação de NF é feita pelo admin da loja.', 'warning');
         return;
@@ -3907,6 +4009,10 @@
     }
 
     function emitirNF(id) {
+      if (isGestor()) {
+        showToast('Acesso negado: o gestor não emite notas fiscais.', 'error');
+        return;
+      }
       const nf = (db.notasFiscais || []).find(n => n.id === id);
       if (!nf) return;
       if (!isMasterSession() && nf.donoId !== donoIdAtual()) {
@@ -4453,7 +4559,7 @@
         doc.setTextColor(255, 255, 255);
         doc.setFontSize(16);
         doc.setFont('helvetica', 'bold');
-        doc.text('JC Emp Gestor v1.6 — ' + lastReportExportData.title, 14, 12);
+        doc.text('JC Emp Gestor v1.7 — ' + lastReportExportData.title, 14, 12);
 
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');

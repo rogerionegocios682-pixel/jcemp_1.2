@@ -516,7 +516,7 @@ async function handleLogin(req, res, body) {
     return sendJson(res, 403, { error: 'Seu cadastro está pendente de ativação pelo login master. Aguarde a ativação para entrar.', code: 'PENDENTE' });
   }
   if (status !== 'LIBERADO') {
-    return sendJson(res, 403, { error: 'Seu acesso de admin da loja foi desativado pelo login master. Entre em contato para reativar.', code: 'BLOQUEADO' });
+    return sendJson(res, 403, { error: 'Seu acesso foi desativado pelo login master. Entre em contato para reativar.', code: 'BLOQUEADO' });
   }
   sendJson(res, 200, { ok: true, token: signToken(user), user: publicUser(user) });
 }
