@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JC Emp Gestor v1.5 — Gestão de Despacho e Entregas</title>
+  <title>JC Emp Gestor v1.6 — Gestão de Despacho e Entregas</title>
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -179,7 +179,7 @@
         </div>
         <div class="flex items-center justify-center gap-2">
           <h1 class="text-2xl font-extrabold text-white tracking-tight">JC Emp Gestor</h1>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.5</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.6</span>
         </div>
         <p class="text-slate-400 text-sm mt-1">Central de Despacho e Controle de Entregas</p>
       </div>
@@ -417,7 +417,7 @@
         <div>
           <div class="flex items-center gap-1.5">
             <span class="font-bold text-base leading-tight">JC Emp Gestor</span>
-            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.5</span>
+            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.6</span>
           </div>
           <span class="text-[11px] text-slate-400 block" id="mobile-user-role">Administrador</span>
         </div>
@@ -442,7 +442,7 @@
             <div>
               <div class="flex items-center gap-2">
                 <h2 class="font-extrabold text-white text-base tracking-tight leading-none">JC Emp Gestor</h2>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.5</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.6</span>
               </div>
               <span class="text-xs text-slate-400 mt-1 block">Despacho & Logística</span>
             </div>
@@ -1401,7 +1401,7 @@
 
           <div class="mt-4 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
             <p class="font-bold">Atenção — limitação atual do sistema</p>
-            <p class="mt-1">Os dados ficam só neste navegador/aparelho (localStorage). A solicitação feita aqui só aparece no Painel Master do Rogerio se ele abrir o sistema <strong>neste mesmo aparelho e navegador</strong>. Solicitação e autorização só valem aqui até a migração para banco compartilhado.</p>
+            <p id="api-status-indicator" class="mt-1">Offline — usando dados locais deste aparelho. As alterações sincronizam quando a conexão voltar.</p>
             <p class="mt-1 font-semibold">Documento de registro interno — a NFS-e fiscal só é válida após transmissão à prefeitura com certificado digital; transmissão fiscal não realizada por este sistema.</p>
           </div>
 
@@ -1507,6 +1507,210 @@
     const MAX_LOJAS_POR_LOGIN = 4;
     const MASTER_EMAIL = 'rogerionegocios682@gmail.com';
     const MASTER_NAME = 'Rogerio Herculano';
+
+    // =========================================================================
+    // 1B. SINCRONIZAÇÃO COM O BANCO COMPARTILHADO (v1.6)
+    // Front fala com a função serverless em /api (Vercel + Neon). Tudo
+    // continua funcionando offline no localStorage: a API só é usada
+    // quando alcançável; sem rede, o comportamento local é preservado.
+    // =========================================================================
+    const API_BASE = 'https://jcemp.vercel.app/api';
+    const TOKEN_KEY = 'mototrack_token_v1';
+    let apiOnline = false;
+    let lastServerRevision = 0;
+    let syncEmAndamento = false;
+    let syncPendente = false;
+    let aplicandoEstadoServidor = false;
+    let syncDebounceTimer = null;
+    let pollingTimer = null;
+
+    function getToken() {
+      try {
+        const raw = localStorage.getItem(TOKEN_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        return parsed && parsed.token ? parsed : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function setToken(token, userId, sessaoMaster) {
+      localStorage.setItem(TOKEN_KEY, JSON.stringify({ token, userId, sessaoMaster: sessaoMaster === true }));
+    }
+
+    function clearToken() {
+      localStorage.removeItem(TOKEN_KEY);
+    }
+
+    function isErroRede(err) {
+      return !!err && (err.isNetwork === true || err.name === 'AbortError' || err.name === 'TypeError');
+    }
+
+    // Helper da API: timeout ~10s, JSON, Bearer quando auth=true.
+    // Erro de rede lança erro com isNetwork=true; resposta não-2xx lança
+    // Error com a mensagem `error` do servidor (e status/code anexados).
+    async function apiFetch(path, { method = 'GET', body = null, auth = false } = {}) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (auth) {
+          const salvo = getToken();
+          if (salvo) headers.Authorization = 'Bearer ' + salvo.token;
+        }
+        const res = await fetch(API_BASE + path, {
+          method,
+          headers,
+          body: body ? JSON.stringify(body) : null,
+          signal: controller.signal
+        });
+        let payload = null;
+        try { payload = await res.json(); } catch (e) { payload = null; }
+        if (!res.ok) {
+          const err = new Error((payload && payload.error) || ('Erro da API (HTTP ' + res.status + ')'));
+          err.status = res.status;
+          if (payload && payload.code) err.code = payload.code;
+          if (payload && payload.data !== undefined) err.data = payload.data;
+          if (payload && payload.revision !== undefined) err.revision = payload.revision;
+          throw err;
+        }
+        return payload;
+      } catch (e) {
+        if (e && (e.name === 'AbortError' || e.name === 'TypeError')) {
+          const netErr = new Error('Sem conexão com o servidor.');
+          netErr.isNetwork = true;
+          throw netErr;
+        }
+        throw e;
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    function atualizarIndicadorApi() {
+      const el = document.getElementById('api-status-indicator');
+      if (!el) return;
+      el.textContent = apiOnline
+        ? 'Conectado ao banco compartilhado — os dados aparecem em qualquer aparelho.'
+        : 'Offline — usando dados locais deste aparelho. As alterações sincronizam quando a conexão voltar.';
+    }
+
+    // Aplica o estado vindo do servidor: migra, atribui a `db` e grava
+    // local SEM postar de volta (a flag segura o saveDB).
+    function aplicarEstadoServidor(data, revision) {
+      aplicandoEstadoServidor = true;
+      try {
+        db = migrateLegacyDatabase(data);
+        saveDB();
+      } finally {
+        aplicandoEstadoServidor = false;
+      }
+      if (typeof revision === 'number') lastServerRevision = revision;
+      apiOnline = true;
+      atualizarIndicadorApi();
+    }
+
+    // Busca o estado do servidor e aplica. Retorna true em sucesso.
+    // 401 (token inválido/expirado) apaga o token e retorna false.
+    async function buscarEstadoServidor() {
+      try {
+        const resp = await apiFetch('/state', { auth: true });
+        aplicarEstadoServidor(resp.data, resp.revision);
+        return true;
+      } catch (e) {
+        if (e && e.status === 401) {
+          clearToken();
+          apiOnline = false;
+          atualizarIndicadorApi();
+          return false;
+        }
+        if (isErroRede(e)) {
+          apiOnline = false;
+          atualizarIndicadorApi();
+        }
+        return false;
+      }
+    }
+
+    // POST /api/state com coalescência: se já houver sync em andamento,
+    // marca pendente e roda de novo ao fim. 409 aplica o estado do
+    // servidor e re-renderiza a view atual.
+    async function sincronizarAgora() {
+      if (syncEmAndamento) { syncPendente = true; return; }
+      syncEmAndamento = true;
+      try {
+        while (true) {
+          const salvo = getToken();
+          if (!apiOnline || !salvo) return;
+          try {
+            const resp = await apiFetch('/state', {
+              method: 'POST',
+              auth: true,
+              body: { data: db, revision: lastServerRevision }
+            });
+            if (typeof resp.revision === 'number') lastServerRevision = resp.revision;
+          } catch (e) {
+            if (e && e.status === 409) {
+              if (e.data !== undefined) aplicarEstadoServidor(e.data, e.revision);
+              else await buscarEstadoServidor();
+              navigateTo(currentView);
+              return;
+            }
+            if (e && e.status === 401) {
+              clearToken();
+              apiOnline = false;
+              atualizarIndicadorApi();
+              return;
+            }
+            if (isErroRede(e)) {
+              apiOnline = false;
+              atualizarIndicadorApi();
+              return;
+            }
+            return;
+          }
+          if (!syncPendente) return;
+          syncPendente = false;
+        }
+      } finally {
+        syncEmAndamento = false;
+      }
+    }
+
+    function agendarSyncRemoto() {
+      clearTimeout(syncDebounceTimer);
+      syncDebounceTimer = setTimeout(() => { sincronizarAgora(); }, 800);
+    }
+
+    function iniciarPolling() {
+      pararPolling();
+      pollingTimer = setInterval(async () => {
+        if (!currentUser || !getToken()) return;
+        try {
+          const resp = await apiFetch('/state', { auth: true });
+          if (typeof resp.revision === 'number' && resp.revision !== lastServerRevision) {
+            aplicarEstadoServidor(resp.data, resp.revision);
+            navigateTo(currentView);
+          }
+        } catch (e) {
+          if (e && e.status === 401) {
+            clearToken();
+            apiOnline = false;
+            atualizarIndicadorApi();
+            pararPolling();
+            return;
+          }
+          if (isErroRede(e)) {
+            apiOnline = false;
+            atualizarIndicadorApi();
+          }
+        }
+      }, 15000);
+    }
+
+    function pararPolling() {
+      if (pollingTimer) { clearInterval(pollingTimer); pollingTimer = null; }
+    }
 
     // Utilitário para gerar datas relativas aos últimos dias (mantém dashboard sempre populado)
     function getRelativeDateISO(daysAgo, hour = 12, minute = 30) {
@@ -1752,6 +1956,13 @@
 
     function saveDB() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      // Sincroniza com o banco compartilhado (debounce ~800ms). O
+      // localStorage continua sendo gravado sempre; o POST só acontece
+      // online, com token, e nunca quando se está aplicando o estado
+      // que veio do servidor (evita eco de volta).
+      if (apiOnline && getToken() && !aplicandoEstadoServidor) {
+        agendarSyncRemoto();
+      }
     }
 
     function loadSession() {
@@ -1916,7 +2127,7 @@
     // =========================================================================
     // 3. AUTENTICAÇÃO (TELA 1) E NAVEGAÇÃO
     // =========================================================================
-    document.getElementById('form-login').addEventListener('submit', function (e) {
+    document.getElementById('form-login').addEventListener('submit', async function (e) {
       e.preventDefault();
       const loginInput = document.getElementById('login-email').value.trim().toLowerCase();
       const senhaInput = document.getElementById('login-senha').value;
@@ -1929,31 +2140,59 @@
         errBox.classList.remove('hidden');
         return;
       }
-      const user = db.usuarios.find(
-        u => emailNormalizado(u.email) === loginInput && u.role !== 'MASTER' && u.senha === senhaInput
-      );
 
-      if (!user) {
-        errText.textContent = 'E-mail/código ou senha incorretos.';
-        errBox.classList.remove('hidden');
-        return;
-      }
-      const statusAcesso = getStatusAcesso(user);
-      if (statusAcesso === 'PENDENTE') {
-        errText.textContent = 'Seu cadastro está pendente de ativação pelo login master. Aguarde a ativação para entrar.';
-        errBox.classList.remove('hidden');
-        return;
-      }
-      if (statusAcesso !== 'LIBERADO') {
-        errText.textContent = 'Seu acesso de admin da loja foi desativado pelo login master. Entre em contato para reativar.';
-        errBox.classList.remove('hidden');
-        return;
+      // Login local (offline): só usado quando a API está inalcançável.
+      function loginLocal() {
+        const user = db.usuarios.find(
+          u => emailNormalizado(u.email) === loginInput && u.role !== 'MASTER' && u.senha === senhaInput
+        );
+        if (!user) {
+          errText.textContent = 'E-mail/código ou senha incorretos.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        const statusAcesso = getStatusAcesso(user);
+        if (statusAcesso === 'PENDENTE') {
+          errText.textContent = 'Seu cadastro está pendente de ativação pelo login master. Aguarde a ativação para entrar.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        if (statusAcesso !== 'LIBERADO') {
+          errText.textContent = 'Seu acesso de admin da loja foi desativado pelo login master. Entre em contato para reativar.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        errBox.classList.add('hidden');
+        saveSession(user, false);
+        initAppAfterLogin();
+        showToast(`Bem-vindo(a), ${user.nome}!`);
       }
 
-      errBox.classList.add('hidden');
-      saveSession(user, false);
-      initAppAfterLogin();
-      showToast(`Bem-vindo(a), ${user.nome}!`);
+      // API primeiro: erro do servidor (401/403/400) mostra a mensagem
+      // dele e NÃO cai para o login local. Só erro de rede/timeout cai.
+      try {
+        const resp = await apiFetch('/auth/login', {
+          method: 'POST',
+          body: { email: loginInput, senha: senhaInput }
+        });
+        errBox.classList.add('hidden');
+        setToken(resp.token, resp.user && resp.user.id, false);
+        apiOnline = true;
+        atualizarIndicadorApi();
+        saveSession(resp.user, false);
+        await buscarEstadoServidor();
+        initAppAfterLogin();
+        showToast(`Bem-vindo(a), ${resp.user.nome}!`);
+      } catch (err) {
+        if (isErroRede(err)) {
+          apiOnline = false;
+          atualizarIndicadorApi();
+          loginLocal();
+          return;
+        }
+        errText.textContent = err.message || 'Não foi possível entrar. Tente novamente.';
+        errBox.classList.remove('hidden');
+      }
     });
 
 
@@ -2010,19 +2249,36 @@
       showAuthForm('form-login');
     });
 
-    document.getElementById('form-recuperar-senha').addEventListener('submit', function (e) {
+    document.getElementById('form-recuperar-senha').addEventListener('submit', async function (e) {
       e.preventDefault();
       const errBox = document.getElementById('login-error');
       const errText = document.getElementById('login-error-text');
       errBox.classList.add('hidden');
 
-      // Etapa 1: gerar o código para o e-mail informado.
+      // Etapa 1: gerar/solicitar o código para o e-mail informado.
       if (!recuperacaoEmail) {
         const email = document.getElementById('recuperar-email').value.trim().toLowerCase();
         if (emailNormalizado(email) === MASTER_EMAIL) {
           errText.textContent = 'A senha master é redefinida pelo botão "Acesso Master" (troca de senha após entrar).';
           errBox.classList.remove('hidden');
           return;
+        }
+        // API primeiro: em sucesso avança para a etapa 2. Erro do
+        // servidor mostra a mensagem dele; só sem rede cai no fluxo local.
+        try {
+          await apiFetch('/auth/request-recovery', { method: 'POST', body: { email } });
+          recuperacaoEmail = email;
+          mostrarEtapaRecuperacao(2);
+          showToast('Código de recuperação solicitado. Peça o código ao administrador master.');
+          return;
+        } catch (err) {
+          if (!isErroRede(err)) {
+            errText.textContent = err.message || 'Não foi possível solicitar a recuperação. Tente novamente.';
+            errBox.classList.remove('hidden');
+            return;
+          }
+          apiOnline = false;
+          atualizarIndicadorApi();
         }
         const usuario = db.usuarios.find(u => emailNormalizado(u.email) === email && u.role !== 'MASTER');
         if (!usuario) {
@@ -2038,17 +2294,42 @@
       }
 
       // Etapa 2: validar o código e definir a nova senha.
-      const usuario = db.usuarios.find(u => emailNormalizado(u.email) === recuperacaoEmail && u.role !== 'MASTER');
+      const emailRecuperacao = recuperacaoEmail;
       const codigo = document.getElementById('recuperar-codigo').value.trim();
       const novaSenha = document.getElementById('recuperar-nova-senha').value;
       const confirmacao = document.getElementById('recuperar-nova-senha-confirm').value;
-      if (!usuario || !codigoRecuperacaoValido(usuario) || usuario.codigoRecuperacao !== codigo) {
-        errText.textContent = 'Código inválido ou expirado. Gere um novo código ou peça um novo ao administrador master.';
+      if (novaSenha.length < 6 || novaSenha !== confirmacao) {
+        errText.textContent = 'A nova senha precisa ter pelo menos 6 caracteres e a confirmação deve ser igual.';
         errBox.classList.remove('hidden');
         return;
       }
-      if (novaSenha.length < 6 || novaSenha !== confirmacao) {
-        errText.textContent = 'A nova senha precisa ter pelo menos 6 caracteres e a confirmação deve ser igual.';
+      // API primeiro: erro do servidor mostra a mensagem dele; só sem
+      // rede cai na validação local do código.
+      try {
+        await apiFetch('/auth/reset-password', {
+          method: 'POST',
+          body: { email: emailRecuperacao, codigo, novaSenha }
+        });
+        recuperacaoEmail = '';
+        this.reset();
+        mostrarEtapaRecuperacao(1);
+        showAuthForm('form-login');
+        document.getElementById('login-email').value = emailRecuperacao;
+        document.getElementById('login-info-text').textContent = 'Senha redefinida com sucesso! Entre com a sua nova senha.';
+        document.getElementById('login-info').classList.remove('hidden');
+        return;
+      } catch (err) {
+        if (!isErroRede(err)) {
+          errText.textContent = err.message || 'Não foi possível redefinir a senha. Tente novamente.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        apiOnline = false;
+        atualizarIndicadorApi();
+      }
+      const usuario = db.usuarios.find(u => emailNormalizado(u.email) === emailRecuperacao && u.role !== 'MASTER');
+      if (!usuario || !codigoRecuperacaoValido(usuario) || usuario.codigoRecuperacao !== codigo) {
+        errText.textContent = 'Código inválido ou expirado. Gere um novo código ou peça um novo ao administrador master.';
         errBox.classList.remove('hidden');
         return;
       }
@@ -2095,12 +2376,39 @@
 
     // Login master: só o e-mail master fixo + senha master definida no
     // primeiro acesso master. É a única forma de abrir o Painel Master.
-    document.getElementById('form-master-login').addEventListener('submit', function (e) {
+    document.getElementById('form-master-login').addEventListener('submit', async function (e) {
       e.preventDefault();
       const senhaInput = document.getElementById('master-senha').value;
       const errBox = document.getElementById('login-error');
       const errText = document.getElementById('login-error-text');
       document.getElementById('login-info').classList.add('hidden');
+
+      // API primeiro: erro do servidor mostra a mensagem dele e NÃO cai
+      // para o login local. Só erro de rede/timeout cai.
+      try {
+        const resp = await apiFetch('/auth/master-login', {
+          method: 'POST',
+          body: { senha: senhaInput }
+        });
+        errBox.classList.add('hidden');
+        setToken(resp.token, resp.user && resp.user.id, true);
+        apiOnline = true;
+        atualizarIndicadorApi();
+        saveSession(resp.user, true);
+        await buscarEstadoServidor();
+        initAppAfterLogin();
+        navigateTo('master');
+        showToast(`Bem-vindo(a), ${resp.user.nome}!`);
+        return;
+      } catch (err) {
+        if (!isErroRede(err)) {
+          errText.textContent = err.message || 'Não foi possível entrar. Tente novamente.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        apiOnline = false;
+        atualizarIndicadorApi();
+      }
       const master = masterAccount();
       if (!master || master.senha !== senhaInput) {
         errText.textContent = 'Senha master incorreta.';
@@ -2117,7 +2425,7 @@
     // Auto-cadastro: cada loja cria seu login de admin da loja como
     // PENDENTE; só entra após ativação pelo master. A primeira loja
     // já fica cadastrada, contando no limite de 4/login.
-    document.getElementById('form-cadastro-loja').addEventListener('submit', function (e) {
+    document.getElementById('form-cadastro-loja').addEventListener('submit', async function (e) {
       e.preventDefault();
       const nomeLoja = document.getElementById('cad-loja-nome').value.trim();
       const telefone = document.getElementById('cad-loja-telefone').value.trim();
@@ -2143,6 +2451,32 @@
         return;
       }
       errBox.classList.add('hidden');
+
+      // API primeiro: em sucesso mostra a mensagem do servidor e vai
+      // para o login. Erro do servidor (409/400) mostra a mensagem
+      // dele; só sem rede cai no cadastro local.
+      try {
+        const resp = await apiFetch('/auth/register', {
+          method: 'POST',
+          body: { nomeLoja, telefone, email, senha }
+        });
+        apiOnline = true;
+        atualizarIndicadorApi();
+        this.reset();
+        showAuthForm('form-login');
+        document.getElementById('login-email').value = email;
+        document.getElementById('login-info-text').textContent = (resp && resp.message) || 'Cadastro recebido! Seu acesso de admin da loja está pendente de ativação pelo login master. Você poderá entrar assim que for ativado.';
+        document.getElementById('login-info').classList.remove('hidden');
+        return;
+      } catch (err) {
+        if (!isErroRede(err)) {
+          errText.textContent = err.message || 'Não foi possível cadastrar. Tente novamente.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        apiOnline = false;
+        atualizarIndicadorApi();
+      }
 
       const agora = Date.now();
       const user = { id: 'usr-loja-' + agora, nome: nomeLoja, email, senha, role: 'ADMIN_LOJA', tipo: 'LOJA', ativo: false, statusAcesso: 'PENDENTE', criadoEm: new Date(agora).toISOString() };
@@ -2171,7 +2505,7 @@
       showAuthForm('form-login');
     }
 
-    document.getElementById('form-setup-admin').addEventListener('submit', function (e) {
+    document.getElementById('form-setup-admin').addEventListener('submit', async function (e) {
       e.preventDefault();
       const nome = MASTER_NAME; // administrador master fixo
       const email = MASTER_EMAIL; // e-mail master fixo; ele só define a senha
@@ -2185,6 +2519,35 @@
         return;
       }
       errBox.classList.add('hidden');
+
+      // API primeiro: em sucesso guarda o token, entra como master e
+      // sincroniza o estado. 409 (master já existe) mostra a mensagem
+      // e vai para o login master; outro erro do servidor mostra a
+      // mensagem dele. Só sem rede cai no setup local.
+      try {
+        const resp = await apiFetch('/auth/setup-master', {
+          method: 'POST',
+          body: { senha }
+        });
+        setToken(resp.token, resp.user && resp.user.id, true);
+        apiOnline = true;
+        atualizarIndicadorApi();
+        saveSession(resp.user, true);
+        await buscarEstadoServidor();
+        initAppAfterLogin();
+        navigateTo('master');
+        showToast(`Bem-vindo(a), ${resp.user.nome}!`);
+        return;
+      } catch (err) {
+        if (!isErroRede(err)) {
+          errText.textContent = err.message || 'Não foi possível criar o acesso master. Tente novamente.';
+          errBox.classList.remove('hidden');
+          if (err.status === 409) showAuthForm('form-master-login');
+          return;
+        }
+        apiOnline = false;
+        atualizarIndicadorApi();
+      }
       // Remove apenas os usuários padrão legados (credenciais expostas no
       // código antigo); mantém os demais usuários e todos os cadastros.
       db.usuarios = db.usuarios.filter(u => u.id !== 'usr-master' && u.id !== 'usr-jcemp' && emailNormalizado(u.email) !== email);
@@ -2285,6 +2648,10 @@
     }
 
     function logout() {
+      pararPolling();
+      clearToken();
+      apiOnline = false;
+      atualizarIndicadorApi();
       fecharModalSenha();
       saveSession(null);
       document.getElementById('app-shell').classList.add('hidden');
@@ -2310,6 +2677,7 @@
         setReportPreset('semanal');
       }
       navigateTo(isMasterSession() ? 'master' : 'dashboard');
+      if (getToken()) iniciarPolling();
     }
 
     function applyRolePermissions() {
@@ -4085,7 +4453,7 @@
         doc.setTextColor(255, 255, 255);
         doc.setFontSize(16);
         doc.setFont('helvetica', 'bold');
-        doc.text('JC Emp Gestor v1.5 — ' + lastReportExportData.title, 14, 12);
+        doc.text('JC Emp Gestor v1.6 — ' + lastReportExportData.title, 14, 12);
 
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
@@ -4112,8 +4480,16 @@
     // =========================================================================
     // 8. INICIALIZAÇÃO AO CARREGAR A PÁGINA
     // =========================================================================
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       lucide.createIcons();
+      atualizarIndicadorApi();
+      // Sincronização inicial (v1.6): com token salvo, tenta buscar o
+      // estado do banco compartilhado antes de validar a sessão. Em
+      // sucesso o estado do servidor substitui o local (sem postar de
+      // volta); sem rede segue com o local; 401 apaga o token.
+      if (getToken()) {
+        await buscarEstadoServidor();
+      }
       if (currentUser) {
         const sessaoUser = db.usuarios.find(u => u.id === currentUser.id);
         const eraSessaoMaster = currentUser.sessaoMaster === true;
