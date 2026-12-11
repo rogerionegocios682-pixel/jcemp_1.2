@@ -126,6 +126,46 @@
     </div>
   </div>
 
+  <!-- Modal de Troca / Redefinição de Senha -->
+  <div id="modal-senha" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+      <div class="p-5 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5 text-white">
+          <i data-lucide="key-round" class="w-5 h-5"></i>
+          <h3 id="senha-modal-titulo" class="font-bold text-base">Trocar senha</h3>
+        </div>
+        <button type="button" onclick="fecharModalSenha()" class="text-slate-400 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-senha" class="p-6 space-y-4">
+        <input type="hidden" id="senha-alvo-id" />
+        <p id="senha-modal-subtitulo" class="text-sm text-slate-600">Informe sua senha atual e a nova senha.</p>
+        <div id="senha-atual-wrap">
+          <label for="senha-atual" class="block text-xs font-semibold text-slate-700 uppercase mb-1.5">Senha atual</label>
+          <input type="password" id="senha-atual" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+        </div>
+        <div>
+          <label for="senha-nova" class="block text-xs font-semibold text-slate-700 uppercase mb-1.5">Nova senha</label>
+          <input type="password" id="senha-nova" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+        </div>
+        <div>
+          <label for="senha-nova-confirm" class="block text-xs font-semibold text-slate-700 uppercase mb-1.5">Confirmar nova senha</label>
+          <input type="password" id="senha-nova-confirm" required minlength="6" placeholder="Repita a senha" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+        </div>
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button type="button" onclick="fecharModalSenha()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition">
+            Cancelar
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition flex items-center gap-1.5">
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span>Salvar nova senha</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- =====================================================================
        TELA 1: LOGIN
   ====================================================================== -->
@@ -196,6 +236,12 @@
             <i data-lucide="arrow-right" class="w-4 h-4"></i>
           </button>
 
+          <div class="text-right">
+            <button type="button" id="btn-esqueci-senha" class="text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline transition">
+              Esqueci minha senha
+            </button>
+          </div>
+
           <div class="flex items-center gap-3 py-1" aria-hidden="true">
             <span class="h-px flex-1 bg-slate-200"></span>
             <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Novo por aqui?</span>
@@ -225,6 +271,45 @@
           >
             <i data-lucide="shield-check" class="w-4 h-4"></i>
             <span>Acesso Master</span>
+          </button>
+        </form>
+
+        <form id="form-recuperar-senha" class="space-y-4 hidden">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Recuperar senha</h2>
+            <p class="text-sm text-slate-500 mt-0.5">Informe seu e-mail de acesso. Um código de recuperação de 6 dígitos será gerado — peça o código ao administrador master (ele aparece no Painel Master) e use-o abaixo para definir uma nova senha.</p>
+          </div>
+          <div id="recuperar-etapa-1">
+            <div>
+              <label for="recuperar-email" class="block text-sm font-semibold text-slate-700 mb-1.5">E-mail de acesso</label>
+              <input type="email" id="recuperar-email" required placeholder="loja@email.com" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+            </div>
+            <button type="submit" class="mt-4 w-full py-3.5 px-4 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-brand-600/20 transition">
+              Gerar código de recuperação
+            </button>
+          </div>
+          <div id="recuperar-etapa-2" class="hidden space-y-4">
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
+              Código gerado! Peça o código de 6 dígitos ao administrador master e digite-o abaixo com sua nova senha. O código vale por 24 horas.
+            </div>
+            <div>
+              <label for="recuperar-codigo" class="block text-sm font-semibold text-slate-700 mb-1.5">Código de recuperação</label>
+              <input type="text" id="recuperar-codigo" required inputmode="numeric" maxlength="6" placeholder="000000" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+            </div>
+            <div>
+              <label for="recuperar-nova-senha" class="block text-sm font-semibold text-slate-700 mb-1.5">Nova senha</label>
+              <input type="password" id="recuperar-nova-senha" required minlength="6" placeholder="Mínimo 6 caracteres" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+            </div>
+            <div>
+              <label for="recuperar-nova-senha-confirm" class="block text-sm font-semibold text-slate-700 mb-1.5">Confirmar nova senha</label>
+              <input type="password" id="recuperar-nova-senha-confirm" required minlength="6" placeholder="Repita a senha" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+            </div>
+            <button type="submit" class="w-full py-3.5 px-4 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md shadow-brand-600/20 transition">
+              Redefinir senha e entrar
+            </button>
+          </div>
+          <button type="button" id="btn-voltar-login-recuperar" class="w-full py-3 px-4 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-xl border border-slate-300 transition">
+            Voltar ao login
           </button>
         </form>
 
@@ -433,6 +518,15 @@
 
       <!-- Rodapé Sidebar: Reset Demo & Sair -->
       <div class="p-4 border-t border-slate-800 space-y-2">
+        <button
+          onclick="abrirModalSenha('trocar')"
+          class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition"
+          title="Trocar a senha do acesso atual"
+        >
+          <i data-lucide="key-round" class="w-4 h-4"></i>
+          <span>Trocar senha</span>
+        </button>
+
         <button
           id="btn-reset-demo"
           onclick="resetDemoData()"
@@ -1631,12 +1725,108 @@
     }
 
     function showAuthForm(formId) {
-      ['form-login', 'form-cadastro-loja', 'form-master-login', 'form-setup-admin'].forEach(id => {
+      ['form-login', 'form-cadastro-loja', 'form-master-login', 'form-setup-admin', 'form-recuperar-senha'].forEach(id => {
         document.getElementById(id).classList.toggle('hidden', id !== formId);
       });
       document.getElementById('login-error').classList.add('hidden');
       document.getElementById('login-info').classList.add('hidden');
     }
+
+    // =========================================================================
+    // RECUPERAÇÃO DE SENHA (SEM E-MAIL): CÓDIGO DE 6 DÍGITOS LIBERADO PELO
+    // MASTER. O código é gerado aqui, fica salvo no cadastro do usuário e
+    // aparece no Painel Master — o cliente pede o código ao master (ex.:
+    // por WhatsApp) e usa-o para definir uma nova senha. Vale por 24h.
+    // =========================================================================
+    const CODIGO_RECUPERACAO_VALIDADE_MS = 24 * 60 * 60 * 1000;
+    let recuperacaoEmail = '';
+
+    function gerarCodigoRecuperacao(usuario) {
+      const codigo = String(Math.floor(100000 + Math.random() * 900000));
+      usuario.codigoRecuperacao = codigo;
+      usuario.codigoRecuperacaoEm = Date.now();
+      saveDB();
+      return codigo;
+    }
+
+    function codigoRecuperacaoValido(usuario) {
+      return !!(usuario && usuario.codigoRecuperacao &&
+        (Date.now() - Number(usuario.codigoRecuperacaoEm || 0)) < CODIGO_RECUPERACAO_VALIDADE_MS);
+    }
+
+    function mostrarEtapaRecuperacao(etapa) {
+      document.getElementById('recuperar-etapa-1').classList.toggle('hidden', etapa !== 1);
+      document.getElementById('recuperar-etapa-2').classList.toggle('hidden', etapa !== 2);
+    }
+
+    document.getElementById('btn-esqueci-senha').addEventListener('click', function () {
+      const emailDigitado = document.getElementById('login-email').value.trim().toLowerCase();
+      if (emailDigitado) document.getElementById('recuperar-email').value = emailDigitado;
+      recuperacaoEmail = '';
+      mostrarEtapaRecuperacao(1);
+      showAuthForm('form-recuperar-senha');
+    });
+
+    document.getElementById('btn-voltar-login-recuperar').addEventListener('click', function () {
+      recuperacaoEmail = '';
+      mostrarEtapaRecuperacao(1);
+      showAuthForm('form-login');
+    });
+
+    document.getElementById('form-recuperar-senha').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const errBox = document.getElementById('login-error');
+      const errText = document.getElementById('login-error-text');
+      errBox.classList.add('hidden');
+
+      // Etapa 1: gerar o código para o e-mail informado.
+      if (!recuperacaoEmail) {
+        const email = document.getElementById('recuperar-email').value.trim().toLowerCase();
+        if (emailNormalizado(email) === MASTER_EMAIL) {
+          errText.textContent = 'A senha master é redefinida pelo botão "Acesso Master" (troca de senha após entrar).';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        const usuario = db.usuarios.find(u => emailNormalizado(u.email) === email && u.role !== 'MASTER');
+        if (!usuario) {
+          errText.textContent = 'Não encontramos um acesso com este e-mail. Confira o e-mail ou cadastre a loja.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        gerarCodigoRecuperacao(usuario);
+        recuperacaoEmail = email;
+        mostrarEtapaRecuperacao(2);
+        showToast('Código de recuperação gerado. Peça o código ao administrador master.');
+        return;
+      }
+
+      // Etapa 2: validar o código e definir a nova senha.
+      const usuario = db.usuarios.find(u => emailNormalizado(u.email) === recuperacaoEmail && u.role !== 'MASTER');
+      const codigo = document.getElementById('recuperar-codigo').value.trim();
+      const novaSenha = document.getElementById('recuperar-nova-senha').value;
+      const confirmacao = document.getElementById('recuperar-nova-senha-confirm').value;
+      if (!usuario || !codigoRecuperacaoValido(usuario) || usuario.codigoRecuperacao !== codigo) {
+        errText.textContent = 'Código inválido ou expirado. Gere um novo código ou peça um novo ao administrador master.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (novaSenha.length < 6 || novaSenha !== confirmacao) {
+        errText.textContent = 'A nova senha precisa ter pelo menos 6 caracteres e a confirmação deve ser igual.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      usuario.senha = novaSenha;
+      usuario.codigoRecuperacao = '';
+      usuario.codigoRecuperacaoEm = 0;
+      saveDB();
+      recuperacaoEmail = '';
+      this.reset();
+      mostrarEtapaRecuperacao(1);
+      showAuthForm('form-login');
+      document.getElementById('login-email').value = usuario.email;
+      document.getElementById('login-info-text').textContent = 'Senha redefinida com sucesso! Entre com a sua nova senha.';
+      document.getElementById('login-info').classList.remove('hidden');
+    });
 
     document.getElementById('btn-abrir-cadastro').addEventListener('click', function () {
       showAuthForm('form-cadastro-loja');
@@ -1776,7 +1966,89 @@
       showToast(`Bem-vindo(a), ${admin.nome}!`);
     });
 
+    // =========================================================================
+    // TROCA DE SENHA (LOGADO) E REDEFINIÇÃO PELO MASTER
+    // =========================================================================
+    let senhaModalModo = 'trocar'; // 'trocar' (usuário logado) ou 'redefinir-master'
+    let senhaModalAlvoId = null;
+
+    function abrirModalSenha(modo, alvoId) {
+      if (!currentUser) return;
+      senhaModalModo = modo === 'redefinir-master' ? 'redefinir-master' : 'trocar';
+      senhaModalAlvoId = alvoId || currentUser.id;
+      const alvo = db.usuarios.find(u => u.id === senhaModalAlvoId);
+      if (!alvo) return;
+      if (senhaModalModo === 'redefinir-master' && !isMasterSession()) {
+        showToast('Acesso negado: apenas o login master redefine a senha de um admin da loja.', 'error');
+        return;
+      }
+      document.getElementById('senha-modal-titulo').textContent =
+        senhaModalModo === 'redefinir-master' ? `Redefinir senha de ${alvo.nome}` : 'Trocar senha';
+      document.getElementById('senha-modal-subtitulo').textContent =
+        senhaModalModo === 'redefinir-master'
+          ? `Defina uma nova senha para ${alvo.nome} (${alvo.email}). Avise a nova senha ao cliente.`
+          : 'Informe sua senha atual e a nova senha.';
+      document.getElementById('senha-atual-wrap').classList.toggle('hidden', senhaModalModo !== 'trocar');
+      document.getElementById('senha-atual').value = '';
+      document.getElementById('senha-nova').value = '';
+      document.getElementById('senha-nova-confirm').value = '';
+      document.getElementById('senha-alvo-id').value = senhaModalAlvoId;
+      const modal = document.getElementById('modal-senha');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons({ nodes: [modal] });
+    }
+
+    function fecharModalSenha() {
+      const modal = document.getElementById('modal-senha');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('form-senha').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const alvo = db.usuarios.find(u => u.id === senhaModalAlvoId);
+      if (!alvo) { fecharModalSenha(); return; }
+      const novaSenha = document.getElementById('senha-nova').value;
+      const confirmacao = document.getElementById('senha-nova-confirm').value;
+      if (senhaModalModo === 'trocar') {
+        const senhaAtual = document.getElementById('senha-atual').value;
+        if (alvo.senha !== senhaAtual) {
+          showToast('Senha atual incorreta.', 'error');
+          return;
+        }
+      }
+      if (novaSenha.length < 6 || novaSenha !== confirmacao) {
+        showToast('A nova senha precisa ter pelo menos 6 caracteres e a confirmação deve ser igual.', 'error');
+        return;
+      }
+      alvo.senha = novaSenha;
+      alvo.codigoRecuperacao = '';
+      alvo.codigoRecuperacaoEm = 0;
+      saveDB();
+      fecharModalSenha();
+      if (isMasterSession()) renderMasterPanel();
+      showToast(senhaModalModo === 'redefinir-master'
+        ? `Senha de ${alvo.nome} redefinida. Avise a nova senha ao cliente.`
+        : 'Senha alterada com sucesso!');
+    });
+
+    // Master gera (ou regenera) o código de recuperação de um cliente, para
+    // passar a ele quando pedir recuperação por WhatsApp/telefone.
+    function gerarCodigoMaster(id) {
+      if (!isMasterSession()) {
+        showToast('Acesso negado: apenas o login master gera códigos de recuperação.', 'error');
+        return;
+      }
+      const cliente = db.usuarios.find(u => u.id === id);
+      if (!cliente || isMasterUser(cliente)) return;
+      const codigo = gerarCodigoRecuperacao(cliente);
+      renderMasterPanel();
+      showToast(`Código de recuperação de ${cliente.nome}: ${codigo} (vale 24h).`);
+    }
+
     function logout() {
+      fecharModalSenha();
       saveSession(null);
       document.getElementById('app-shell').classList.add('hidden');
       document.getElementById('screen-login').classList.remove('hidden');
@@ -2673,12 +2945,16 @@
           : `
             ${status !== 'LIBERADO' ? `<button onclick="setClienteStatus('${u.id}', 'LIBERADO')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold">Ativar</button>` : ''}
             ${status !== 'BLOQUEADO' ? `<button onclick="setClienteStatus('${u.id}', 'BLOQUEADO')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold">${status === 'PENDENTE' ? 'Recusar' : 'Desativar'}</button>` : ''}
+            <button onclick="abrirModalSenha('redefinir-master', '${u.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Redefinir senha</button>
             <button onclick="excluirCliente('${u.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold">Excluir acesso</button>`;
         return `
           <tr class="hover:bg-slate-50">
             <td class="py-3 px-4">
               <span class="font-semibold text-slate-800">${escapeHtml(u.nome)}</span>
               <span class="block text-xs text-slate-500">Admin da Loja</span>
+              ${codigoRecuperacaoValido(u)
+                ? `<span class="block text-xs font-semibold text-amber-700">Código de recuperação: ${escapeHtml(u.codigoRecuperacao)} (24h)</span>`
+                : `<button onclick="gerarCodigoMaster('${u.id}')" class="block text-xs font-semibold text-brand-700 hover:underline">Gerar código de recuperação</button>`}
             </td>
             <td class="py-3 px-4 text-slate-600">${escapeHtml(u.email)}</td>
             <td class="py-3 px-4 text-slate-600">${qtdLojas}/${MAX_LOJAS_POR_LOGIN}</td>
