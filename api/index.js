@@ -837,6 +837,45 @@ function timingSafeStringEqual(a, b) {
   return crypto.timingSafeEqual(ha, hb);
 }
 
+// Restaura/cria a conta master do dono com a nova senha. Só é chamada após
+// o código de recuperação ser validado. Normaliza registro existente com o
+// e-mail master mas papel/status/senha incorretos, remove duplicatas desse
+// e-mail, rebaixa qualquer outro MASTER (master é só o Rogerio) e invalida
+// sessões anteriores via tokenVersion. Não toca nos demais usuários.
+function restoreMasterAccount(db, novaSenha) {
+  if (!Array.isArray(db.usuarios)) db.usuarios = [];
+  const candidatos = db.usuarios.filter((u) => emailNormalizado(u.email) === MASTER_EMAIL);
+  let master = candidatos[0] || null;
+  const restaurado = !master || !isMasterUser(master) || !master.senha
+    || getStatusAcesso(master) !== 'LIBERADO' || master.ativo === false;
+  if (candidatos.length > 1) {
+    const duplicados = new Set(candidatos.slice(1));
+    db.usuarios = db.usuarios.filter((u) => !duplicados.has(u));
+  }
+  db.usuarios.forEach((u) => {
+    if (u !== master && u.role === 'MASTER') u.role = 'ADMIN_LOJA';
+  });
+  if (!master) {
+    master = { id: 'usr-master-' + Date.now(), criadoEm: new Date().toISOString() };
+    db.usuarios.unshift(master);
+  }
+  master.nome = MASTER_NAME;
+  master.email = MASTER_EMAIL;
+  master.senha = novaSenha;
+  master.role = 'MASTER';
+  master.ativo = true;
+  master.statusAcesso = 'LIBERADO';
+  delete master.codigoRecuperacao;
+  delete master.codigoRecuperacaoEm;
+  // Invalida sessões master emitidas antes da recuperação.
+  master.tokenVersion = (Number(master.tokenVersion) || 0) + 1;
+  db.adminSetupV2 = true;
+  db.masterEmailV1 = true;
+  db.masterSeparateV1 = true;
+  db.masterOnlyRogerioV1 = true;
+  return { master, restaurado };
+}
+
 async function handleMasterRecovery(req, res, body) {
   const expected = masterRecoveryCode();
   if (!expected) {
@@ -862,18 +901,17 @@ async function handleMasterRecovery(req, res, body) {
     return sendJson(res, 400, { error: 'A nova senha master precisa ter pelo menos 8 caracteres.' });
   }
   const db = await ensureDatabaseLoaded();
-  const master = masterAccount(db);
-  if (!master) {
-    return sendJson(res, 409, { error: 'Acesso master ainda não definido. Use o primeiro acesso master.' });
-  }
-  master.senha = novaSenha;
-  // Invalida sessões master emitidas antes da recuperação.
-  master.tokenVersion = (Number(master.tokenVersion) || 0) + 1;
+  // Código válido também restaura o acesso quando o registro master sumiu
+  // ou ficou incorreto no estado compartilhado (papel/status/senha). Sem
+  // código válido — ou com a recuperação desligada — nada é criado/alterado:
+  // as recusas acima acontecem antes de qualquer escrita.
+  const { master, restaurado } = restoreMasterAccount(db, novaSenha);
   if (!Array.isArray(db.auditoriaMaster)) db.auditoriaMaster = [];
   db.auditoriaMaster.push({
     acao: 'RECUPERACAO_SENHA_MASTER',
     em: new Date().toISOString(),
     origem: 'MASTER_RECOVERY_CODE',
+    acessoRestaurado: restaurado,
   });
   if (db.auditoriaMaster.length > 50) db.auditoriaMaster = db.auditoriaMaster.slice(-50);
   queuePersist(db);
