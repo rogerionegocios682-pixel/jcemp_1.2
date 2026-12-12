@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JC Emp Gestor v1.11 — Gestão de Despacho e Entregas</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#ea580c" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <title>JC Emp Gestor v1.12 — Gestão de Despacho e Entregas</title>
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -24,6 +27,13 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+  </script>
   <script>
     tailwind.config = {
       theme: {
@@ -266,7 +276,7 @@
         </div>
         <div class="flex items-center justify-center gap-2">
           <h1 class="text-2xl font-extrabold text-white tracking-tight">JC Emp Gestor</h1>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.11</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.12</span>
         </div>
         <p class="text-slate-400 text-sm mt-1">Central de Despacho e Controle de Entregas</p>
       </div>
@@ -534,7 +544,7 @@
         <div>
           <div class="flex items-center gap-1.5">
             <span class="font-bold text-base leading-tight">JC Emp Gestor</span>
-            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.11</span>
+            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.12</span>
           </div>
           <span class="text-[11px] text-slate-400 block" id="mobile-user-role">Administrador</span>
         </div>
@@ -559,7 +569,7 @@
             <div>
               <div class="flex items-center gap-2">
                 <h2 class="font-extrabold text-white text-base tracking-tight leading-none">JC Emp Gestor</h2>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.11</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.12</span>
               </div>
               <span class="text-xs text-slate-400 mt-1 block">Despacho & Logística</span>
             </div>
@@ -683,7 +693,7 @@
         </button>
 
         <div class="pt-1 text-center">
-          <span class="text-[11px] text-slate-500 font-medium">JC Emp Gestor • Versão 1.11</span>
+          <span class="text-[11px] text-slate-500 font-medium">JC Emp Gestor • Versão 1.12</span>
         </div>
       </div>
     </aside>
@@ -1684,13 +1694,145 @@
     // =========================================================================
     const API_BASE = 'https://jcemp12.vercel.app/api';
     const TOKEN_KEY = 'mototrack_token_v1';
+    // Offline-first (v1.12): base = última cópia confirmada pelo servidor;
+    // pendências = diferença entre o estado local e essa base. Nada local
+    // é sobrescrito pelo servidor sem mesclar antes (lição da perda de
+    // cadastros: estado antigo/local nunca apaga o que existe).
+    const BASE_KEY = 'mototrack_base_v1';
+    const SYNC_META_KEY = 'mototrack_sync_meta_v1';
+    const COLECOES_SYNC = ['usuarios', 'empresas', 'lojas', 'motoboys', 'bairros', 'pedidos', 'notasFiscais'];
     let apiOnline = false;
     let lastServerRevision = 0;
     let syncEmAndamento = false;
     let syncPendente = false;
     let aplicandoEstadoServidor = false;
     let syncDebounceTimer = null;
+    let syncRetryTimer = null;
     let pollingTimer = null;
+    try {
+      const metaInicial = JSON.parse(localStorage.getItem(SYNC_META_KEY) || 'null');
+      if (metaInicial && typeof metaInicial.revision === 'number') lastServerRevision = metaInicial.revision;
+    } catch (e) {}
+
+    function cloneSync(valor) {
+      return valor === undefined ? undefined : JSON.parse(JSON.stringify(valor));
+    }
+    function textoEstavel(valor) {
+      if (valor === null || typeof valor !== 'object') return JSON.stringify(valor);
+      if (Array.isArray(valor)) return '[' + valor.map(textoEstavel).join(',') + ']';
+      return '{' + Object.keys(valor).sort().map(k => JSON.stringify(k) + ':' + textoEstavel(valor[k])).join(',') + '}';
+    }
+    function igualSync(a, b) { return textoEstavel(a) === textoEstavel(b); }
+    function carregarBaseSync() {
+      try {
+        const raw = localStorage.getItem(BASE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) { return null; }
+    }
+    function salvarBaseSync(data, revision) {
+      try {
+        localStorage.setItem(BASE_KEY, JSON.stringify(data));
+        localStorage.setItem(SYNC_META_KEY, JSON.stringify({
+          revision: typeof revision === 'number' ? revision : lastServerRevision,
+          ultimaSincronizacao: new Date().toISOString(), pendenteDesde: null
+        }));
+      } catch (e) {}
+    }
+    function metaSync() {
+      try { return JSON.parse(localStorage.getItem(SYNC_META_KEY) || 'null') || {}; }
+      catch (e) { return {}; }
+    }
+    function marcarPendenteSync() {
+      try {
+        const meta = metaSync();
+        if (!meta.pendenteDesde) meta.pendenteDesde = new Date().toISOString();
+        meta.revision = lastServerRevision;
+        localStorage.setItem(SYNC_META_KEY, JSON.stringify(meta));
+      } catch (e) {}
+    }
+    // Conta registros locais diferentes da base confirmada (fila offline).
+    function contarPendenciasSync() {
+      try {
+        if (typeof db === 'undefined' || !db) return 0;
+        const base = carregarBaseSync();
+        if (!base) return 0;
+        let total = 0;
+        COLECOES_SYNC.forEach(chave => {
+          const baseMap = new Map((base[chave] || []).map(r => [r.id, r]));
+          const localMap = new Map((db[chave] || []).map(r => [r.id, r]));
+          localMap.forEach((reg, id) => { if (!igualSync(reg, baseMap.get(id))) total++; });
+          baseMap.forEach((_reg, id) => { if (!localMap.has(id)) total++; });
+        });
+        return total;
+      } catch (e) { return 0; }
+    }
+    function temPendenciasSync() { return contarPendenciasSync() > 0; }
+
+    // Mescla em 3 vias (base confirmada × local offline × servidor).
+    // Regras: quem não mudou cede para quem mudou; exclusão só vale se o
+    // outro lado não alterou o registro (nunca apaga cadastro alterado);
+    // usuários: papel/status/senha são do servidor; pedido entregue ou
+    // cancelado (terminal) vence; histórico de rastreio é união.
+    function mesclarEstadosSync(base, local, servidor) {
+      const resultado = cloneSync(servidor) || {};
+      const baseSegura = base || {};
+      COLECOES_SYNC.forEach(chave => {
+        const baseMap = new Map((baseSegura[chave] || []).map(r => [r.id, r]));
+        const localMap = new Map((local[chave] || []).map(r => [r.id, r]));
+        const servidorMap = new Map((servidor[chave] || []).map(r => [r.id, r]));
+        const ids = new Set([...baseMap.keys(), ...localMap.keys(), ...servidorMap.keys()]);
+        const lista = [];
+        ids.forEach(id => {
+          const b = baseMap.get(id), l = localMap.get(id), sv = servidorMap.get(id);
+          let escolhido;
+          if (igualSync(l, sv)) escolhido = l;
+          else if (igualSync(l, b)) escolhido = sv;          // só servidor mudou (ou excluiu)
+          else if (igualSync(sv, b)) escolhido = l;          // só local mudou (ou excluiu)
+          else if (!l) escolhido = sv;                       // local excluiu, servidor alterou: mantém
+          else if (!sv) escolhido = l;                       // servidor excluiu, local alterou: mantém
+          else {
+            // Ambos alteraram: campo a campo, local vence o que ele mudou.
+            escolhido = cloneSync(sv);
+            Object.keys(l).forEach(campo => {
+              if (!igualSync(l[campo], b ? b[campo] : undefined)) escolhido[campo] = cloneSync(l[campo]);
+            });
+            if (chave === 'usuarios') {
+              ['role', 'statusAcesso', 'senha', 'ativo'].forEach(campo => {
+                if (sv[campo] !== undefined) escolhido[campo] = cloneSync(sv[campo]);
+              });
+            }
+            if (chave === 'pedidos') {
+              const terminal = st => st === 'ENTREGUE' || st === 'CANCELADO';
+              if (terminal(sv.status) && !terminal(l.status)) escolhido.status = sv.status;
+              const hist = new Map();
+              [b, sv, l].forEach(origem => {
+                const h = origem && origem.rastreio && Array.isArray(origem.rastreio.historico) ? origem.rastreio.historico : [];
+                h.forEach(item => hist.set(JSON.stringify(item), item));
+              });
+              if (hist.size) {
+                escolhido.rastreio = escolhido.rastreio || {};
+                escolhido.rastreio.historico = [...hist.values()]
+                  .sort((a, b2) => String(a.em || '').localeCompare(String(b2.em || '')));
+              }
+            }
+          }
+          if (escolhido) lista.push(cloneSync(escolhido));
+        });
+        resultado[chave] = lista;
+      });
+      // Chaves fora das coleções (flags, auditoria): local vence se mudou;
+      // auditoriaMaster é união para não perder registro.
+      Object.keys(local).forEach(chave => {
+        if (COLECOES_SYNC.includes(chave)) return;
+        if (!igualSync(local[chave], baseSegura[chave])) resultado[chave] = cloneSync(local[chave]);
+      });
+      const auditoria = new Map();
+      [baseSegura.auditoriaMaster, servidor.auditoriaMaster, local.auditoriaMaster].forEach(lista => {
+        (Array.isArray(lista) ? lista : []).forEach(item => auditoria.set(JSON.stringify(item), item));
+      });
+      if (auditoria.size) resultado.auditoriaMaster = [...auditoria.values()];
+      return resultado;
+    }
 
     function getToken() {
       try {
@@ -1758,22 +1900,49 @@
     function atualizarIndicadorApi() {
       const el = document.getElementById('api-status-indicator');
       if (!el) return;
-      el.textContent = apiOnline
-        ? 'Conectado ao banco compartilhado — os dados aparecem em qualquer aparelho.'
-        : 'Offline — usando dados locais deste aparelho. As alterações sincronizam quando a conexão voltar.';
+      const pendencias = contarPendenciasSync();
+      const meta = metaSync();
+      const ultima = meta.ultimaSincronizacao
+        ? new Date(meta.ultimaSincronizacao).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+        : null;
+      if (apiOnline && pendencias === 0) {
+        el.textContent = '🟢 Online e atualizado' + (ultima ? ' (última sincronização às ' + ultima + ')' : '') + ' — os dados aparecem em qualquer aparelho.';
+      } else if (apiOnline) {
+        el.textContent = '🟡 Online, enviando ' + pendencias + ' alteração(ões) pendente(s)…';
+      } else if (pendencias > 0) {
+        el.textContent = '🔴 Sem internet — trabalhando offline neste aparelho. ' + pendencias + ' alteração(ões) aguardando: sobem sozinhas quando a conexão voltar.';
+      } else {
+        el.textContent = '🔴 Sem internet — usando os dados salvos neste aparelho. Pode cadastrar e despachar; sincroniza quando a conexão voltar.';
+      }
     }
 
     // Aplica o estado vindo do servidor: migra, atribui a `db` e grava
     // local SEM postar de volta (a flag segura o saveDB).
     function aplicarEstadoServidor(data, revision) {
+      const servidor = migrateLegacyDatabase(cloneSync(data));
+      if (temPendenciasSync()) {
+        // Há trabalho offline local: mescla em vez de sobrescrever e
+        // agenda o envio do resultado. Nada se perde.
+        const mesclado = mesclarEstadosSync(carregarBaseSync(), db, servidor);
+        aplicandoEstadoServidor = true;
+        try { db = migrateLegacyDatabase(mesclado); saveDB(); }
+        finally { aplicandoEstadoServidor = false; }
+        if (typeof revision === 'number') lastServerRevision = revision;
+        salvarBaseSync(servidor, revision);
+        apiOnline = true;
+        atualizarIndicadorApi();
+        agendarSyncRemoto();
+        return;
+      }
       aplicandoEstadoServidor = true;
       try {
-        db = migrateLegacyDatabase(data);
+        db = servidor;
         saveDB();
       } finally {
         aplicandoEstadoServidor = false;
       }
       if (typeof revision === 'number') lastServerRevision = revision;
+      salvarBaseSync(db, revision);
       apiOnline = true;
       atualizarIndicadorApi();
     }
@@ -1781,6 +1950,10 @@
     // Busca o estado do servidor e aplica. Retorna true em sucesso.
     // 401 (token inválido/expirado) apaga o token e retorna false.
     async function buscarEstadoServidor() {
+      if (temPendenciasSync() && getToken()) {
+        await sincronizarAgora();
+        return apiOnline;
+      }
       try {
         const resp = await apiFetch('/state', { auth: true });
         aplicarEstadoServidor(resp.data, resp.revision);
@@ -1805,11 +1978,11 @@
     // servidor e re-renderiza a view atual.
     async function sincronizarAgora() {
       if (syncEmAndamento) { syncPendente = true; return; }
+      if (!getToken()) return;
       syncEmAndamento = true;
       try {
+        let tentativasConflito = 0;
         while (true) {
-          const salvo = getToken();
-          if (!apiOnline || !salvo) return;
           try {
             const resp = await apiFetch('/state', {
               method: 'POST',
@@ -1817,11 +1990,30 @@
               body: { data: db, revision: lastServerRevision }
             });
             if (typeof resp.revision === 'number') lastServerRevision = resp.revision;
+            salvarBaseSync(db, lastServerRevision);
+            apiOnline = true;
+            clearTimeout(syncRetryTimer);
+            atualizarIndicadorApi();
+            await processarLinksRastreioPendentes();
           } catch (e) {
-            if (e && e.status === 409) {
-              if (e.data !== undefined) aplicarEstadoServidor(e.data, e.revision);
-              else await buscarEstadoServidor();
-              navigateTo(currentView);
+            if (e && e.status === 409 && tentativasConflito < 3) {
+              // Servidor mudou enquanto estávamos offline: mescla os dois
+              // lados (sem apagar cadastros) e tenta de novo já mesclado.
+              tentativasConflito++;
+              const servidor = e.data !== undefined
+                ? migrateLegacyDatabase(cloneSync(e.data))
+                : null;
+              if (servidor) {
+                const mesclado = mesclarEstadosSync(carregarBaseSync(), db, servidor);
+                aplicandoEstadoServidor = true;
+                try { db = migrateLegacyDatabase(mesclado); saveDB(); }
+                finally { aplicandoEstadoServidor = false; }
+                if (typeof e.revision === 'number') lastServerRevision = e.revision;
+                salvarBaseSync(servidor, lastServerRevision);
+                navigateTo(currentView);
+                continue;
+              }
+              await buscarEstadoServidor();
               return;
             }
             if (e && e.status === 401) {
@@ -1831,8 +2023,11 @@
               return;
             }
             if (isErroRede(e)) {
+              // Fila offline: mantém tudo local e tenta de novo sozinho.
               apiOnline = false;
               atualizarIndicadorApi();
+              clearTimeout(syncRetryTimer);
+              syncRetryTimer = setTimeout(() => sincronizarAgora(), 15000);
               return;
             }
             return;
@@ -1845,6 +2040,29 @@
       }
     }
 
+    // Pedidos despachados offline ficam com linkPendente: ao reconectar e
+    // sincronizar, o link de rastreio é gerado e o gestor só toca em
+    // "Rastreio / WhatsApp" para enviar ao cliente.
+    async function processarLinksRastreioPendentes() {
+      const pendentes = (db.pedidos || []).filter(pedido =>
+        pedido.rastreio && pedido.rastreio.linkPendente &&
+        ['DESPACHADO', 'EM_ROTA'].includes(pedido.rastreio.status));
+      for (const pedido of pendentes) {
+        try {
+          await apiFetch('/tracking/dispatch', {
+            method: 'POST', auth: true, body: { pedidoId: pedido.id }
+          });
+          pedido.rastreio.linkPendente = false;
+          pedido.rastreio.linkGeradoEm = new Date().toISOString();
+        } catch (e) { /* continua pendente para a próxima sincronização */ }
+      }
+      if (pendentes.length) {
+        aplicandoEstadoServidor = true;
+        try { saveDB(); } finally { aplicandoEstadoServidor = false; }
+        salvarBaseSync(db, lastServerRevision);
+      }
+    }
+
     function agendarSyncRemoto() {
       clearTimeout(syncDebounceTimer);
       syncDebounceTimer = setTimeout(() => { sincronizarAgora(); }, 800);
@@ -1854,11 +2072,15 @@
       pararPolling();
       pollingTimer = setInterval(async () => {
         if (!currentUser || !getToken()) return;
+        if (temPendenciasSync()) { sincronizarAgora(); return; }
         try {
           const resp = await apiFetch('/state', { auth: true });
+          apiOnline = true;
           if (typeof resp.revision === 'number' && resp.revision !== lastServerRevision) {
             aplicarEstadoServidor(resp.data, resp.revision);
             navigateTo(currentView);
+          } else {
+            atualizarIndicadorApi();
           }
         } catch (e) {
           if (e && e.status === 401) {
@@ -2130,7 +2352,9 @@
       // localStorage continua sendo gravado sempre; o POST só acontece
       // online, com token, e nunca quando se está aplicando o estado
       // que veio do servidor (evita eco de volta).
-      if (apiOnline && getToken() && !aplicandoEstadoServidor) {
+      if (!aplicandoEstadoServidor && getToken()) {
+        marcarPendenteSync();
+        atualizarIndicadorApi();
         agendarSyncRemoto();
       }
     }
@@ -4874,7 +5098,7 @@
         doc.setTextColor(255, 255, 255);
         doc.setFontSize(16);
         doc.setFont('helvetica', 'bold');
-        doc.text('JC Emp Gestor v1.11 — ' + lastReportExportData.title, 14, 12);
+        doc.text('JC Emp Gestor v1.12 — ' + lastReportExportData.title, 14, 12);
 
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
@@ -4953,7 +5177,10 @@
         });
         mostrarModalLinkRastreio(pedido, linkRastreio(resp.token));
       } catch (e) {
-        showToast('Pedido despachado, mas o link de rastreamento não foi gerado (sem conexão?). Use "Rastreio / WhatsApp" na lista para tentar de novo.', 'warning');
+        if (!pedido.rastreio) pedido.rastreio = { historico: [] };
+        pedido.rastreio.linkPendente = true;
+        saveDB();
+        showToast('Pedido despachado offline. O link de rastreamento será gerado quando a internet voltar; depois use "Rastreio / WhatsApp" para enviar ao cliente.', 'warning');
       }
     }
 
@@ -5345,6 +5572,12 @@
     // =========================================================================
     // 8. INICIALIZAÇÃO AO CARREGAR A PÁGINA
     // =========================================================================
+    window.addEventListener('online', () => { sincronizarAgora(); });
+    window.addEventListener('offline', () => {
+      apiOnline = false;
+      atualizarIndicadorApi();
+    });
+
     window.addEventListener('DOMContentLoaded', async () => {
       lucide.createIcons();
       if (iniciarRastreioPublicoSeNecessario()) return;
