@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JC Emp Gestor v1.10 — Gestão de Despacho e Entregas</title>
+  <title>JC Emp Gestor v1.11 — Gestão de Despacho e Entregas</title>
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -266,7 +266,7 @@
         </div>
         <div class="flex items-center justify-center gap-2">
           <h1 class="text-2xl font-extrabold text-white tracking-tight">JC Emp Gestor</h1>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.10</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.11</span>
         </div>
         <p class="text-slate-400 text-sm mt-1">Central de Despacho e Controle de Entregas</p>
       </div>
@@ -534,7 +534,7 @@
         <div>
           <div class="flex items-center gap-1.5">
             <span class="font-bold text-base leading-tight">JC Emp Gestor</span>
-            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.10</span>
+            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.11</span>
           </div>
           <span class="text-[11px] text-slate-400 block" id="mobile-user-role">Administrador</span>
         </div>
@@ -559,7 +559,7 @@
             <div>
               <div class="flex items-center gap-2">
                 <h2 class="font-extrabold text-white text-base tracking-tight leading-none">JC Emp Gestor</h2>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.10</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.11</span>
               </div>
               <span class="text-xs text-slate-400 mt-1 block">Despacho & Logística</span>
             </div>
@@ -683,7 +683,7 @@
         </button>
 
         <div class="pt-1 text-center">
-          <span class="text-[11px] text-slate-500 font-medium">JC Emp Gestor • Versão 1.9</span>
+          <span class="text-[11px] text-slate-500 font-medium">JC Emp Gestor • Versão 1.11</span>
         </div>
       </div>
     </aside>
@@ -1425,6 +1425,11 @@
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
           <div class="p-5 border-b border-slate-100">
             <h2 class="text-lg font-bold text-slate-900">Admins da Loja Cadastrados</h2>
+            <div id="master-restaurar-jcemp" class="hidden mt-3 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">
+              <p class="font-semibold">O admin jcemp@gmail.com (Caranguejada do Maré) não está na lista.</p>
+              <p class="mt-1">Restaure ele como Admin da Loja cliente — o master continua sendo só você, Rogerio Herculano. Um código de recuperação vai aparecer na lista para ele definir a senha.</p>
+              <button onclick="restaurarAdminJcemp()" class="mt-2 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">Restaurar admin JC (jcemp@gmail.com)</button>
+            </div>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
@@ -3901,6 +3906,11 @@
       document.getElementById('master-kpi-nf-pendentes').textContent = (db.notasFiscais || []).filter(nf => nf.status === 'AGUARDANDO_MASTER').length;
       atualizarBadgeMaster();
       renderMasterNFs();
+      const avisoJcemp = document.getElementById('master-restaurar-jcemp');
+      if (avisoJcemp) {
+        const jcempExiste = db.usuarios.some(u => String(u.email || '').trim().toLowerCase() === 'jcemp@gmail.com');
+        avisoJcemp.classList.toggle('hidden', jcempExiste);
+      }
 
       const clientes = db.usuarios.filter(u => !isMasterUser(u) && u.role !== 'MOTOBOY').sort((a, b) => {
         const ordem = { PENDENTE: 0, LIBERADO: 1, BLOQUEADO: 2 };
@@ -3962,6 +3972,19 @@
         : `Admin da Loja ${cliente.nome} desativado. Não consegue mais entrar.`, novoStatus === 'LIBERADO' ? 'success' : 'warning');
     }
 
+    async function restaurarAdminJcemp() {
+      if (!isMasterSession()) return;
+      if (!confirm('Restaurar jcemp@gmail.com como Admin da Loja (cliente)? O master continua sendo só você.')) return;
+      try {
+        await apiFetch('/auth/restore-jcemp-admin', { method: 'POST', auth: true, body: {} });
+        await buscarEstadoServidor();
+        renderMasterPanel();
+        showToast('Admin JC restaurado. Passe o código de recuperação da lista para ele definir a senha.', 'success');
+      } catch (e) {
+        showToast(e.message || 'Não foi possível restaurar o admin JC.', 'error');
+      }
+    }
+
     function excluirCliente(id) {
       if (!isMasterSession()) {
         showToast('Acesso negado: apenas o Acesso Master pode excluir acessos.', 'error');
@@ -3971,6 +3994,8 @@
       if (!cliente || isMasterUser(cliente) || cliente.id === currentUser.id) return;
       if (!confirm(`Excluir o acesso de ${cliente.nome} (${cliente.email})? As lojas cadastradas serão mantidas.`)) return;
       db.usuarios = db.usuarios.filter(u => u.id !== id);
+      if (!Array.isArray(db.usuariosExcluidos)) db.usuariosExcluidos = [];
+      if (!db.usuariosExcluidos.includes(id)) db.usuariosExcluidos.push(id);
       saveDB();
       renderMasterPanel();
       if (currentView === 'cadastros') renderCadastrosView();
@@ -4849,7 +4874,7 @@
         doc.setTextColor(255, 255, 255);
         doc.setFontSize(16);
         doc.setFont('helvetica', 'bold');
-        doc.text('JC Emp Gestor v1.10 — ' + lastReportExportData.title, 14, 12);
+        doc.text('JC Emp Gestor v1.11 — ' + lastReportExportData.title, 14, 12);
 
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');

@@ -22,6 +22,8 @@ import path from 'node:path';
 // ---------------------------------------------------------------------------
 const MASTER_EMAIL = 'rogerionegocios682@gmail.com';
 const MASTER_NAME = 'Rogerio Herculano';
+const JCEMP_EMAIL = 'jcemp@gmail.com';
+const JCEMP_NAME = 'Caranguejada do Maré';
 const MAX_LOJAS_POR_LOGIN = 4;
 const CODIGO_RECUPERACAO_VALIDADE_MS = 24 * 60 * 60 * 1000;
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -923,6 +925,147 @@ async function handleMasterRecovery(req, res, body) {
   });
 }
 
+
+// ---------------------------------------------------------------------------
+// Proteção de usuários na sincronização + restauração do admin JC.
+// O master é só o Rogerio Herculano; jcemp@gmail.com é cliente Admin da
+// Loja, nunca master. Um POST /state de um aparelho com estado antigo/local
+// não pode apagar usuários que já existem no servidor: usuários ausentes no
+// documento enviado são preservados, salvo exclusão explícita registrada em
+// usuariosExcluidos (tombstone gravado pelo Painel Master ao excluir acesso).
+// ---------------------------------------------------------------------------
+const SEED_DEMO_IDS = {
+  empresas: new Set(['emp-1', 'emp-2']),
+  lojas: new Set(['loj-1', 'loj-2', 'loj-3']),
+  motoboys: new Set(['mot-1', 'mot-2', 'mot-3']),
+  bairros: new Set(['bai-1', 'bai-2', 'bai-3', 'bai-4', 'bai-5']),
+  pedidos: new Set(['ped-1', 'ped-2', 'ped-3', 'ped-4', 'ped-5']),
+};
+
+function normalizeUserRoles(db) {
+  if (!Array.isArray(db.usuarios)) db.usuarios = [];
+  let masterVisto = false;
+  db.usuarios.forEach((u) => {
+    const email = emailNormalizado(u.email);
+    if (email === MASTER_EMAIL) {
+      u.email = MASTER_EMAIL;
+      u.nome = MASTER_NAME;
+      u.role = 'MASTER';
+      masterVisto = true;
+    } else if (email === JCEMP_EMAIL) {
+      // JC é cliente Admin da Loja — nunca master.
+      u.email = JCEMP_EMAIL;
+      u.role = 'ADMIN_LOJA';
+      u.tipo = 'LOJA';
+    } else if (u.role === 'MASTER' || u.role === 'ADMIN') {
+      u.role = 'ADMIN_LOJA';
+      if (!u.tipo) u.tipo = 'LOJA';
+    }
+  });
+  return masterVisto;
+}
+
+function mergeUsuariosPreservando(incoming, current) {
+  const excluidos = new Set(Array.isArray(incoming.usuariosExcluidos) ? incoming.usuariosExcluidos : []);
+  const enviados = Array.isArray(incoming.usuarios) ? incoming.usuarios : [];
+  const ids = new Set(enviados.map((u) => u.id));
+  const emails = new Set(enviados.map((u) => emailNormalizado(u.email)).filter(Boolean));
+  const preservados = (current.usuarios || []).filter((u) =>
+    !ids.has(u.id) && !emails.has(emailNormalizado(u.email)) && !excluidos.has(u.id));
+  incoming.usuarios = [...enviados, ...preservados];
+  normalizeUserRoles(incoming);
+  return incoming;
+}
+
+function removerSeedDemoSemDono(db) {
+  let removidos = 0;
+  for (const [colecao, ids] of Object.entries(SEED_DEMO_IDS)) {
+    if (!Array.isArray(db[colecao])) continue;
+    const antes = db[colecao].length;
+    db[colecao] = db[colecao].filter((r) => !(ids.has(r.id) && !r.donoId && !r.criadoPorId));
+    removidos += antes - db[colecao].length;
+  }
+  return removidos;
+}
+
+// Restaura jcemp@gmail.com como Admin da Loja (cliente), vinculado aos
+// registros reais órfãos existentes; sem loja real, cria empresa+loja
+// Caranguejada do Maré. Gera código de recuperação para o cliente definir
+// a própria senha (o código aparece só no Painel Master). Preserva
+// pedidos/lojas/faturamento reais; remove apenas o seed de demonstração
+// sem dono que mascarava o painel (3 lojas / R$ 53,00 fictícios).
+function restoreJcempAdmin(db) {
+  normalizeDatabaseShape(db);
+  const seedRemovidos = removerSeedDemoSemDono(db);
+  let admin = db.usuarios.find((u) => emailNormalizado(u.email) === JCEMP_EMAIL) || null;
+  const criado = !admin;
+  if (!admin) {
+    admin = { id: 'usr-jcemp-' + Date.now(), criadoEm: new Date().toISOString() };
+    db.usuarios.push(admin);
+  }
+  admin.nome = JCEMP_NAME;
+  admin.email = JCEMP_EMAIL;
+  admin.role = 'ADMIN_LOJA';
+  admin.tipo = 'LOJA';
+  admin.ativo = true;
+  admin.statusAcesso = 'LIBERADO';
+  if (!admin.senha) admin.senha = crypto.randomBytes(24).toString('hex');
+  admin.tokenVersion = (Number(admin.tokenVersion) || 0) + 1;
+  gerarCodigoRecuperacao(admin);
+
+  const idsUsuarios = new Set(db.usuarios.map((u) => u.id));
+  let vinculados = 0;
+  for (const colecao of ['empresas', 'lojas', 'motoboys', 'bairros', 'pedidos', 'notasFiscais']) {
+    db[colecao].forEach((r) => {
+      const dono = r.donoId || r.criadoPorId;
+      if (!dono || !idsUsuarios.has(dono)) {
+        r.donoId = admin.id;
+        if (colecao === 'lojas' && !r.criadoPorId) r.criadoPorId = admin.id;
+        vinculados++;
+      }
+    });
+  }
+  let lojasAdmin = db.lojas.filter((l) => l.donoId === admin.id || l.criadoPorId === admin.id);
+  if (lojasAdmin.length === 0) {
+    const agora = Date.now();
+    const empresa = { id: 'emp-jcemp-' + agora, nome: JCEMP_NAME, cnpj: '', fiscal: novoFiscalVazio(), proximoNumeroNF: 1, donoId: admin.id };
+    db.empresas.push(empresa);
+    db.lojas.push({ id: 'loj-jcemp-' + agora, nome: JCEMP_NAME, empresaId: empresa.id, telefone: '', criadoPorId: admin.id, donoId: admin.id });
+    lojasAdmin = db.lojas.filter((l) => l.donoId === admin.id);
+  }
+  normalizeUserRoles(db);
+  if (!Array.isArray(db.auditoriaMaster)) db.auditoriaMaster = [];
+  db.auditoriaMaster.push({
+    acao: 'RESTAURACAO_ADMIN_JCEMP',
+    em: new Date().toISOString(),
+    origem: 'PAINEL_MASTER',
+    adminCriado: criado,
+    lojasVinculadas: lojasAdmin.length,
+    registrosVinculados: vinculados,
+    seedDemoRemovidos: seedRemovidos,
+  });
+  if (db.auditoriaMaster.length > 50) db.auditoriaMaster = db.auditoriaMaster.slice(-50);
+  return { admin, criado, lojas: lojasAdmin.length, vinculados, seedRemovidos };
+}
+
+async function handleRestoreJcempAdmin(req, res) {
+  const auth = await requireAuth(req);
+  if (auth.error) return sendJson(res, 401, { error: auth.error });
+  if (!auth.isMaster) {
+    return sendJson(res, 403, { error: 'Só o Acesso Master (Rogerio Herculano) restaura o admin da loja.' });
+  }
+  const db = await ensureDatabaseLoaded();
+  const resultado = restoreJcempAdmin(db);
+  queuePersist(db);
+  await flushDatabaseWrites();
+  sendJson(res, 200, {
+    ok: true,
+    admin: publicUser(resultado.admin),
+    lojasVinculadas: resultado.lojas,
+    message: 'Admin jcemp@gmail.com restaurado como Admin da Loja. O código de recuperação aparece no Painel Master para o cliente definir a senha.',
+  });
+}
+
 async function handleSetupMaster(req, res, body) {
   const senha = String(body?.senha || '');
   if (senha.length < 6) {
@@ -1114,7 +1257,7 @@ async function handlePostState(req, res, body) {
   }
   const db = await ensureDatabaseLoaded();
   const clientRevision = Number(body?.revision);
-  if (Number.isFinite(clientRevision) && clientRevision < currentRevision()) {
+  if (Number.isFinite(clientRevision) && clientRevision !== currentRevision()) {
     return sendJson(res, 409, {
       error: 'revision_desatualizada',
       message: 'O estado no servidor é mais recente. Sincronize antes de gravar.',
@@ -1122,7 +1265,7 @@ async function handlePostState(req, res, body) {
       revision: currentRevision(),
     });
   }
-  memoryDb = normalizeDatabaseShape(data);
+  memoryDb = mergeUsuariosPreservando(normalizeDatabaseShape(data), db);
   queuePersist(memoryDb);
   await flushDatabaseWrites();
   sendJson(res, 200, { ok: true, revision: currentRevision() });
@@ -1153,6 +1296,7 @@ export default async function handler(req, res) {
     if (req.method === 'POST' && pathname === '/auth/login') return handleLogin(req, res, body);
     if (req.method === 'POST' && pathname === '/auth/master-login') return handleMasterLogin(req, res, body);
     if (req.method === 'POST' && pathname === '/auth/master-recovery') return handleMasterRecovery(req, res, body);
+    if (req.method === 'POST' && pathname === '/auth/restore-jcemp-admin') return handleRestoreJcempAdmin(req, res);
     if (req.method === 'POST' && pathname === '/auth/register') return handleRegister(req, res, body);
     if (req.method === 'POST' && pathname === '/auth/request-recovery') return handleRequestRecovery(req, res, body);
     if (req.method === 'POST' && pathname === '/auth/reset-password') return handleResetPassword(req, res, body);
