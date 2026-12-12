@@ -25,7 +25,9 @@ const MASTER_NAME = 'Rogerio Herculano';
 const MAX_LOJAS_POR_LOGIN = 4;
 const CODIGO_RECUPERACAO_VALIDADE_MS = 24 * 60 * 60 * 1000;
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const FILE_FALLBACK = path.join('/tmp', 'jcemp_state.json');
+const FILE_FALLBACK = process.env.JCEMP_STATE_FILE || path.join('/tmp', 'jcemp_state.json');
+const TRACKING_FILE_FALLBACK = process.env.JCEMP_TRACKING_FILE || path.join('/tmp', 'jcemp_tracking.json');
+const TRACKING_TTL_MS = 24 * 60 * 60 * 1000;
 const ALLOWED_ORIGINS = [
   'https://rogerionegocios682-pixel.github.io',
 ];
@@ -319,6 +321,9 @@ function signToken(user) {
   const payload = {
     uid: user.id,
     m: isMasterUser(user) ? 1 : 0,
+    role: user.role || '',
+    donoId: user.donoId || null,
+    motoboyId: user.motoboyId || null,
     exp: Date.now() + TOKEN_TTL_MS,
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
@@ -452,6 +457,323 @@ async function requireAuth(req) {
     return { error: 'Acesso desativado pelo login master.' };
   }
   return { user, isMaster: isMasterUser(user) };
+}
+
+
+// ---------------------------------------------------------------------------
+// Rastreamento estilo Uber (v1.9): tabela própria leve. A posição do
+// motoboy e a consulta pública do cliente leem/gravam SÓ esta tabela —
+// nunca baixam o documento inteiro do estado (lição do Neon/TurismoOS).
+// O token do cliente é derivado por HMAC do pedido+despacho e no banco
+// fica apenas o hash SHA-256 dele.
+// ---------------------------------------------------------------------------
+let trackingTableReady = null;
+let memoryTracking = null;
+
+function resolveTrackingTable() {
+  return resolveNeonTable().replace('_state_', '_tracking_');
+}
+
+function trackingTokenFor(pedido) {
+  const secrets = getAuthSecrets();
+  const secret = secrets[0] || 'jcemp-dev-sem-auth-secret';
+  return crypto.createHmac('sha256', secret)
+    .update(`jcemp-rastreio-v1:${pedido.id}:${pedido.despachadoEm || ''}`)
+    .digest('hex').slice(0, 48);
+}
+
+function hashTrackingToken(token) {
+  return crypto.createHash('sha256').update(String(token || '')).digest('hex');
+}
+
+function readTrackingFallback() {
+  if (memoryTracking) return memoryTracking;
+  try {
+    if (fs.existsSync(TRACKING_FILE_FALLBACK)) {
+      memoryTracking = JSON.parse(fs.readFileSync(TRACKING_FILE_FALLBACK, 'utf-8')) || {};
+    }
+  } catch { memoryTracking = {}; }
+  if (!memoryTracking || typeof memoryTracking !== 'object') memoryTracking = {};
+  return memoryTracking;
+}
+
+function writeTrackingFallback() {
+  try { fs.writeFileSync(TRACKING_FILE_FALLBACK, JSON.stringify(memoryTracking || {})); } catch {}
+}
+
+async function ensureTrackingTable(sql) {
+  if (!trackingTableReady) {
+    const table = resolveTrackingTable();
+    trackingTableReady = sql.query(
+      `CREATE TABLE IF NOT EXISTS ${table} (
+         token_hash text PRIMARY KEY,
+         pedido_id text NOT NULL,
+         dono_id text,
+         motoboy_id text,
+         status text NOT NULL DEFAULT 'DESPACHADO',
+         lat double precision,
+         lng double precision,
+         precisao double precision,
+         posicao_em timestamptz,
+         payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+         atualizado_em timestamptz NOT NULL DEFAULT now(),
+         expira_em timestamptz NOT NULL DEFAULT (now() + interval '24 hours')
+       )`
+    ).catch((err) => { trackingTableReady = null; throw err; });
+  }
+  return trackingTableReady;
+}
+
+async function trackingUpsert(row) {
+  const sql = getNeonSql();
+  if (!sql) {
+    const all = readTrackingFallback();
+    all[row.token_hash] = { ...(all[row.token_hash] || {}), ...row };
+    writeTrackingFallback();
+    return all[row.token_hash];
+  }
+  await ensureTrackingTable(sql);
+  const table = resolveTrackingTable();
+  const rows = await sql.query(
+    `INSERT INTO ${table} (token_hash, pedido_id, dono_id, motoboy_id, status, lat, lng, precisao, posicao_em, payload, atualizado_em, expira_em)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb, now(), $11)
+     ON CONFLICT (token_hash) DO UPDATE SET
+       pedido_id = EXCLUDED.pedido_id, dono_id = EXCLUDED.dono_id,
+       motoboy_id = EXCLUDED.motoboy_id, status = EXCLUDED.status,
+       lat = COALESCE(EXCLUDED.lat, ${table}.lat),
+       lng = COALESCE(EXCLUDED.lng, ${table}.lng),
+       precisao = COALESCE(EXCLUDED.precisao, ${table}.precisao),
+       posicao_em = COALESCE(EXCLUDED.posicao_em, ${table}.posicao_em),
+       payload = ${table}.payload || EXCLUDED.payload,
+       atualizado_em = now(), expira_em = EXCLUDED.expira_em
+     RETURNING *`,
+    [row.token_hash, row.pedido_id, row.dono_id || null, row.motoboy_id || null,
+     row.status || 'DESPACHADO', row.lat ?? null, row.lng ?? null, row.precisao ?? null,
+     row.posicao_em || null, JSON.stringify(row.payload || {}),
+     row.expira_em || new Date(Date.now() + TRACKING_TTL_MS).toISOString()]
+  );
+  return Array.isArray(rows) ? rows[0] : null;
+}
+
+async function trackingByHash(hash) {
+  const sql = getNeonSql();
+  if (!sql) return readTrackingFallback()[hash] || null;
+  await ensureTrackingTable(sql);
+  const rows = await sql.query(
+    `SELECT * FROM ${resolveTrackingTable()} WHERE token_hash = $1`, [hash]);
+  return (Array.isArray(rows) && rows[0]) || null;
+}
+
+async function trackingByPedido(pedidoId) {
+  const sql = getNeonSql();
+  if (!sql) {
+    return Object.values(readTrackingFallback()).find(r => r.pedido_id === pedidoId) || null;
+  }
+  await ensureTrackingTable(sql);
+  const rows = await sql.query(
+    `SELECT * FROM ${resolveTrackingTable()} WHERE pedido_id = $1 ORDER BY atualizado_em DESC LIMIT 1`,
+    [pedidoId]);
+  return (Array.isArray(rows) && rows[0]) || null;
+}
+
+function trackingPublicView(row) {
+  const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : (row.payload || {});
+  const posicaoEm = row.posicao_em ? new Date(row.posicao_em).toISOString() : null;
+  return {
+    numeroPedido: payload.numeroPedido || '',
+    codigoPedido: payload.codigoPedido || '',
+    lojaNome: payload.lojaNome || '',
+    bairroNome: payload.bairroNome || '',
+    enderecoEntrega: payload.enderecoEntrega || '',
+    motoboyNome: payload.motoboyNome || '',
+    motoboyTelefone: payload.motoboyTelefone || '',
+    despachadoEm: payload.despachadoEm || null,
+    status: row.status,
+    lat: row.lat != null ? Number(row.lat) : null,
+    lng: row.lng != null ? Number(row.lng) : null,
+    precisao: row.precisao != null ? Number(row.precisao) : null,
+    posicaoEm,
+    posicaoIdadeSeg: posicaoEm ? Math.max(0, Math.round((Date.now() - new Date(posicaoEm).getTime()) / 1000)) : null,
+    destinoLat: payload.destinoLat ?? null,
+    destinoLng: payload.destinoLng ?? null,
+    entregueEm: payload.entregueEm || null,
+    confirmadoPor: payload.confirmadoPor || null,
+    atualizadoEm: row.atualizado_em ? new Date(row.atualizado_em).toISOString() : null,
+  };
+}
+
+function donoDoUsuario(user) {
+  if (!user) return null;
+  if (user.role === 'GESTOR' || user.role === 'MOTOBOY') return user.donoId || user.id;
+  return user.id;
+}
+
+function registrarHistoricoRastreio(pedido, status, por) {
+  if (!pedido.rastreio || typeof pedido.rastreio !== 'object') pedido.rastreio = {};
+  pedido.rastreio.status = status;
+  if (!Array.isArray(pedido.rastreio.historico)) pedido.rastreio.historico = [];
+  pedido.rastreio.historico.push({ status, em: new Date().toISOString(), por: por || '' });
+}
+
+// Atualiza pedido no documento (status canônico p/ relatórios e NF) e a
+// linha leve de rastreamento. Idempotente para ENTREGUE.
+async function aplicarStatusEntrega(pedido, novoStatus, por, confirmadoPor) {
+  const jaEntregue = pedido.status === 'ENTREGUE';
+  if (novoStatus === 'ENTREGUE') {
+    if (!jaEntregue) {
+      pedido.status = 'ENTREGUE';
+      pedido.motivoCancelamento = '';
+      registrarHistoricoRastreio(pedido, 'ENTREGUE', por);
+      pedido.rastreio.entregueEm = new Date().toISOString();
+      pedido.rastreio.confirmadoPor = confirmadoPor || por || '';
+      pedido.rastreio.confirmadoPorNome = por || '';
+    }
+  } else if (novoStatus === 'CANCELADO') {
+    pedido.status = 'CANCELADO';
+    registrarHistoricoRastreio(pedido, 'CANCELADO', por);
+  } else if (novoStatus === 'PROBLEMA') {
+    registrarHistoricoRastreio(pedido, 'PROBLEMA', por);
+  } else if (novoStatus === 'EM_ROTA') {
+    if (!jaEntregue && pedido.status !== 'CANCELADO') pedido.status = 'EM_ROTA';
+    registrarHistoricoRastreio(pedido, 'EM_ROTA', por);
+  }
+  const db = await ensureDatabaseLoaded();
+  queuePersist(db);
+  await flushDatabaseWrites();
+  const token = trackingTokenFor(pedido);
+  await trackingUpsert({
+    token_hash: hashTrackingToken(token),
+    pedido_id: pedido.id,
+    dono_id: pedido.donoId || null,
+    motoboy_id: pedido.motoboyId || null,
+    status: novoStatus,
+    payload: {
+      entregueEm: pedido.rastreio?.entregueEm || null,
+      confirmadoPor: pedido.rastreio?.confirmadoPor || null,
+    },
+  });
+  return { jaEntregue };
+}
+
+async function handleTrackingDispatch(req, res, body) {
+  const auth = await requireAuth(req);
+  if (auth.error) return sendJson(res, 401, { error: auth.error });
+  if (auth.isMaster || auth.user.role === 'MOTOBOY') {
+    return sendJson(res, 403, { error: 'Despacho é do admin da loja ou do gestor.' });
+  }
+  const db = await ensureDatabaseLoaded();
+  const pedido = db.pedidos.find(p => p.id === String(body?.pedidoId || ''));
+  if (!pedido) return sendJson(res, 404, { error: 'Pedido não encontrado.' });
+  if ((pedido.donoId || pedido.criadoPorId) !== donoDoUsuario(auth.user)) {
+    return sendJson(res, 403, { error: 'Pedido de outra loja.' });
+  }
+  if (pedido.status === 'ENTREGUE' || pedido.status === 'CANCELADO') {
+    return sendJson(res, 400, { error: 'Pedido já finalizado.' });
+  }
+  const motoboy = db.motoboys.find(m => m.id === pedido.motoboyId);
+  const loja = db.lojas.find(l => l.id === pedido.lojaId);
+  const bairro = db.bairros.find(b => b.id === pedido.bairroId);
+  const token = trackingTokenFor(pedido);
+  await trackingUpsert({
+    token_hash: hashTrackingToken(token),
+    pedido_id: pedido.id,
+    dono_id: pedido.donoId || null,
+    motoboy_id: pedido.motoboyId || null,
+    status: pedido.rastreio?.status === 'EM_ROTA' ? 'EM_ROTA' : 'DESPACHADO',
+    payload: {
+      numeroPedido: pedido.numeroPedido || '',
+      codigoPedido: pedido.codigoPedido || '',
+      lojaNome: loja?.nome || '',
+      bairroNome: bairro?.nome || '',
+      enderecoEntrega: pedido.enderecoEntrega || '',
+      motoboyNome: motoboy?.nome || '',
+      motoboyTelefone: motoboy?.telefone || '',
+      despachadoEm: pedido.despachadoEm || null,
+      destinoLat: pedido.destinoLat ?? null,
+      destinoLng: pedido.destinoLng ?? null,
+    },
+  });
+  sendJson(res, 200, { ok: true, token });
+}
+
+async function handleTrackingPublic(req, res, token) {
+  if (!/^[a-f0-9]{48}$/.test(token || '')) {
+    return sendJson(res, 404, { error: 'Link de rastreamento inválido.' });
+  }
+  const row = await trackingByHash(hashTrackingToken(token));
+  if (!row) return sendJson(res, 404, { error: 'Rastreamento não encontrado ou encerrado.' });
+  if (row.expira_em && new Date(row.expira_em).getTime() < Date.now() && row.status !== 'ENTREGUE') {
+    return sendJson(res, 410, { error: 'Link de rastreamento expirado.' });
+  }
+  sendJson(res, 200, { ok: true, rastreio: trackingPublicView(row) });
+}
+
+async function handleTrackingConfirm(req, res, body) {
+  const token = String(body?.token || '');
+  if (!/^[a-f0-9]{48}$/.test(token)) return sendJson(res, 404, { error: 'Link inválido.' });
+  const row = await trackingByHash(hashTrackingToken(token));
+  if (!row) return sendJson(res, 404, { error: 'Rastreamento não encontrado.' });
+  const db = await ensureDatabaseLoaded();
+  const pedido = db.pedidos.find(p => p.id === row.pedido_id);
+  if (!pedido) return sendJson(res, 404, { error: 'Pedido não encontrado.' });
+  if (pedido.status === 'CANCELADO') return sendJson(res, 400, { error: 'Pedido cancelado.' });
+  const { jaEntregue } = await aplicarStatusEntrega(pedido, 'ENTREGUE', 'cliente', 'cliente');
+  sendJson(res, 200, { ok: true, jaConfirmado: jaEntregue, status: 'ENTREGUE' });
+}
+
+// Posição GPS: só assinatura do token + linha leve (sem baixar o estado).
+async function handleTrackingPosition(req, res, body) {
+  const payload = verifyToken(bearerToken(req));
+  if (!payload || payload.role !== 'MOTOBOY' || !payload.motoboyId) {
+    return sendJson(res, 401, { error: 'Acesso do motoboy necessário.' });
+  }
+  const lat = Number(body?.lat), lng = Number(body?.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    return sendJson(res, 400, { error: 'Posição inválida.' });
+  }
+  const row = await trackingByPedido(String(body?.pedidoId || ''));
+  if (!row) return sendJson(res, 404, { error: 'Pedido sem rastreamento ativo. Peça o despacho ao gestor.' });
+  if (row.motoboy_id !== payload.motoboyId) {
+    return sendJson(res, 403, { error: 'Este pedido é de outro motoboy.' });
+  }
+  if (row.status === 'ENTREGUE' || row.status === 'CANCELADO') {
+    return sendJson(res, 400, { error: 'Entrega finalizada; rastreamento encerrado.' });
+  }
+  await trackingUpsert({
+    token_hash: row.token_hash, pedido_id: row.pedido_id,
+    dono_id: row.dono_id, motoboy_id: row.motoboy_id,
+    status: row.status === 'DESPACHADO' ? 'EM_ROTA' : row.status,
+    lat, lng, precisao: Number(body?.precisao) || null,
+    posicao_em: new Date().toISOString(), payload: {},
+  });
+  sendJson(res, 200, { ok: true });
+}
+
+async function handleTrackingStatus(req, res, body) {
+  const auth = await requireAuth(req);
+  if (auth.error) return sendJson(res, 401, { error: auth.error });
+  if (auth.isMaster) return sendJson(res, 403, { error: 'Master não opera despacho.' });
+  const novoStatus = String(body?.status || '');
+  if (!['EM_ROTA', 'PROBLEMA', 'ENTREGUE', 'CANCELADO'].includes(novoStatus)) {
+    return sendJson(res, 400, { error: 'Status inválido.' });
+  }
+  const db = await ensureDatabaseLoaded();
+  const pedido = db.pedidos.find(p => p.id === String(body?.pedidoId || ''));
+  if (!pedido) return sendJson(res, 404, { error: 'Pedido não encontrado.' });
+  if (auth.user.role === 'MOTOBOY') {
+    if (pedido.motoboyId !== auth.user.motoboyId) {
+      return sendJson(res, 403, { error: 'Este pedido é de outro motoboy.' });
+    }
+    if (novoStatus === 'CANCELADO') return sendJson(res, 403, { error: 'Cancelamento é do gestor.' });
+  } else if ((pedido.donoId || pedido.criadoPorId) !== donoDoUsuario(auth.user)) {
+    return sendJson(res, 403, { error: 'Pedido de outra loja.' });
+  }
+  if (body?.motivo) pedido.rastreio = { ...(pedido.rastreio || {}), problemaMotivo: String(body.motivo).slice(0, 300) };
+  const por = auth.user.role === 'MOTOBOY' ? 'motoboy' : (auth.user.role === 'GESTOR' ? 'gestor' : 'admin');
+  const { jaEntregue } = await aplicarStatusEntrega(
+    pedido, novoStatus, `${por}:${auth.user.nome || auth.user.id}`,
+    novoStatus === 'ENTREGUE' ? por : null);
+  sendJson(res, 200, { ok: true, jaConfirmado: jaEntregue, status: pedido.status });
 }
 
 // ---------------------------------------------------------------------------
@@ -625,12 +947,28 @@ async function handleGetState(req, res) {
   const auth = await requireAuth(req);
   if (auth.error) return sendJson(res, 401, { error: auth.error });
   const db = await ensureDatabaseLoaded();
+  if (auth.user.role === 'MOTOBOY') {
+    // Motoboy só recebe os pedidos dele e o mínimo para operar.
+    const dono = donoDoUsuario(auth.user);
+    const filtrado = {
+      usuarios: [publicUser(auth.user)],
+      empresas: [], notasFiscais: [],
+      lojas: db.lojas.filter(l => (l.donoId || l.criadoPorId) === dono),
+      motoboys: db.motoboys.filter(m => m.id === auth.user.motoboyId),
+      bairros: db.bairros.filter(b => (b.donoId || b.criadoPorId) === dono),
+      pedidos: db.pedidos.filter(p => p.motoboyId === auth.user.motoboyId),
+    };
+    return sendJson(res, 200, { data: filtrado, revision: currentRevision() });
+  }
   sendJson(res, 200, { data: db, revision: currentRevision() });
 }
 
 async function handlePostState(req, res, body) {
   const auth = await requireAuth(req);
   if (auth.error) return sendJson(res, 401, { error: auth.error });
+  if (auth.user.role === 'MOTOBOY') {
+    return sendJson(res, 403, { error: 'Motoboy atualiza pedidos pelas rotas de rastreamento.' });
+  }
   const data = body?.data;
   if (!data || typeof data !== 'object') {
     return sendJson(res, 400, { error: 'Corpo inválido: esperado { data }.' });
@@ -678,6 +1016,11 @@ export default async function handler(req, res) {
     if (req.method === 'POST' && pathname === '/auth/register') return handleRegister(req, res, body);
     if (req.method === 'POST' && pathname === '/auth/request-recovery') return handleRequestRecovery(req, res, body);
     if (req.method === 'POST' && pathname === '/auth/reset-password') return handleResetPassword(req, res, body);
+    if (req.method === 'POST' && pathname === '/tracking/dispatch') return handleTrackingDispatch(req, res, body);
+    if (req.method === 'POST' && pathname === '/tracking/confirm') return handleTrackingConfirm(req, res, body);
+    if (req.method === 'POST' && pathname === '/tracking/position') return handleTrackingPosition(req, res, body);
+    if (req.method === 'POST' && pathname === '/tracking/status') return handleTrackingStatus(req, res, body);
+    if (req.method === 'GET' && pathname.startsWith('/tracking/')) return handleTrackingPublic(req, res, pathname.slice('/tracking/'.length));
     if (req.method === 'GET' && pathname === '/state') return handleGetState(req, res);
     if (req.method === 'POST' && pathname === '/state') return handlePostState(req, res, body);
 

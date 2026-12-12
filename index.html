@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JC Emp Gestor v1.8 — Gestão de Despacho e Entregas</title>
+  <title>JC Emp Gestor v1.9 — Gestão de Despacho e Entregas</title>
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -15,6 +15,10 @@
 
   <!-- Lucide Icons via CDN -->
   <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Leaflet/OpenStreetMap: mapa do rastreamento (v1.9) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <!-- jsPDF + AutoTable via CDN para geração real de relatórios em PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -166,6 +170,89 @@
     </div>
   </div>
 
+  <!-- RASTREAMENTO PÚBLICO DO CLIENTE (v1.9): ?rastreio=TOKEN, sem login -->
+  <section id="screen-rastreio" class="hidden min-h-screen bg-slate-100">
+    <div class="max-w-3xl mx-auto p-4 space-y-4">
+      <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-lg">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-brand-600 flex items-center justify-center shrink-0"><i data-lucide="bike" class="w-6 h-6"></i></div>
+          <div class="min-w-0">
+            <h1 class="font-extrabold text-lg leading-tight">Acompanhe sua entrega</h1>
+            <p id="rast-subtitulo" class="text-slate-300 text-sm truncate">Carregando pedido…</p>
+          </div>
+          <span id="rast-status" class="ml-auto px-3 py-1 rounded-full text-xs font-bold bg-amber-400 text-slate-900 whitespace-nowrap">…</span>
+        </div>
+      </div>
+      <div id="rast-erro" class="hidden bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4 text-sm font-semibold"></div>
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div id="rast-mapa" class="w-full" style="height: 46vh; min-height: 300px; background:#e2e8f0;"></div>
+        <div id="rast-sem-gps" class="p-4 text-sm text-slate-600">Aguardando o motoboy compartilhar a localização GPS…</div>
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-2 text-sm">
+        <p><strong>Motoboy:</strong> <span id="rast-motoboy">—</span></p>
+        <p><strong>Pedido:</strong> <span id="rast-pedido">—</span></p>
+        <p><strong>Despachado:</strong> <span id="rast-despachado">—</span></p>
+        <p><strong>Destino:</strong> <span id="rast-destino">—</span></p>
+        <p><strong>Previsão:</strong> <span id="rast-previsao">—</span></p>
+        <p class="text-xs text-slate-500" id="rast-idade"></p>
+        <div class="flex flex-wrap gap-2 pt-2">
+          <a id="rast-ligar" href="#" class="hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white font-semibold text-sm">Ligar para o motoboy</a>
+          <button id="rast-confirmar" onclick="confirmarRecebimentoCliente()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">CONFIRMAR QUE RECEBI MEU PEDIDO</button>
+        </div>
+        <p id="rast-confirmado" class="hidden text-emerald-700 font-bold pt-1">✅ Entrega confirmada. Obrigado!</p>
+      </div>
+      <p class="text-center text-xs text-slate-400">JC Emp Gestor • Rastreamento em tempo real</p>
+    </div>
+  </section>
+
+  <!-- Modal: despachar pedido aguardando (selecionar motoboy) -->
+  <div id="modal-despachar" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 p-6 space-y-4">
+      <h3 class="font-bold text-lg text-slate-900">DESPACHAR PEDIDO</h3>
+      <p id="despachar-pedido-label" class="text-sm text-slate-600"></p>
+      <input type="hidden" id="despachar-pedido-id" />
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1.5">Motoboy responsável *</label>
+        <select id="despachar-motoboy" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"></select>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="fecharModalDespachar()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-semibold text-sm">Voltar</button>
+        <button type="button" onclick="confirmarDespachoModal()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm">Confirmar despacho</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: link de rastreamento + WhatsApp -->
+  <div id="modal-rastreio-link" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 p-6 space-y-4">
+      <h3 class="font-bold text-lg text-slate-900">🛵 Pedido despachado!</h3>
+      <p id="rastreio-link-label" class="text-sm text-slate-600"></p>
+      <input id="rastreio-link-url" readonly class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-slate-50" />
+      <div class="flex flex-wrap gap-2">
+        <a id="rastreio-link-whats" target="_blank" rel="noopener" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">Enviar pelo WhatsApp</a>
+        <button type="button" onclick="copiarLinkRastreio()" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white font-semibold text-sm">Copiar link</button>
+        <button type="button" onclick="fecharModalRastreioLink()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-semibold text-sm">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: acesso (login) do motoboy -->
+  <div id="modal-acesso-motoboy" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 p-6 space-y-4">
+      <h3 class="font-bold text-lg text-slate-900">Acesso do motoboy</h3>
+      <p id="acesso-motoboy-label" class="text-sm text-slate-600"></p>
+      <input type="hidden" id="acesso-motoboy-id" />
+      <div><label class="block text-xs font-semibold text-slate-700 uppercase mb-1.5">E-mail ou código de acesso *</label>
+      <input id="acesso-motoboy-email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" placeholder="Ex: joao@entregas.com" /></div>
+      <div><label class="block text-xs font-semibold text-slate-700 uppercase mb-1.5">Senha *</label>
+      <input id="acesso-motoboy-senha" type="password" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" placeholder="Mínimo 6 caracteres" /></div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="fecharModalAcessoMotoboy()" class="px-4 py-2.5 rounded-xl bg-slate-100 font-semibold text-sm">Voltar</button>
+        <button type="button" onclick="salvarAcessoMotoboy()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm">Salvar acesso</button>
+      </div>
+    </div>
+  </div>
+
   <!-- =====================================================================
        TELA 1: LOGIN
   ====================================================================== -->
@@ -179,7 +266,7 @@
         </div>
         <div class="flex items-center justify-center gap-2">
           <h1 class="text-2xl font-extrabold text-white tracking-tight">JC Emp Gestor</h1>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.8</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.9</span>
         </div>
         <p class="text-slate-400 text-sm mt-1">Central de Despacho e Controle de Entregas</p>
       </div>
@@ -417,7 +504,7 @@
         <div>
           <div class="flex items-center gap-1.5">
             <span class="font-bold text-base leading-tight">JC Emp Gestor</span>
-            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.8</span>
+            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.9</span>
           </div>
           <span class="text-[11px] text-slate-400 block" id="mobile-user-role">Administrador</span>
         </div>
@@ -442,7 +529,7 @@
             <div>
               <div class="flex items-center gap-2">
                 <h2 class="font-extrabold text-white text-base tracking-tight leading-none">JC Emp Gestor</h2>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.8</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.9</span>
               </div>
               <span class="text-xs text-slate-400 mt-1 block">Despacho & Logística</span>
             </div>
@@ -481,6 +568,16 @@
           >
             <i data-lucide="send" class="w-5 h-5"></i>
             <span>Despacho de Pedidos</span>
+          </button>
+
+          <button
+            id="nav-btn-motoboy"
+            onclick="navigateTo('motoboy')"
+            data-nav="motoboy"
+            class="nav-btn hidden w-full flex items-center gap-3 px-4 py-3.5 rounded-xl text-sm font-semibold transition text-left"
+          >
+            <i data-lucide="map-pin" class="w-5 h-5"></i>
+            <span>Minhas Entregas</span>
           </button>
 
           <button
@@ -556,7 +653,7 @@
         </button>
 
         <div class="pt-1 text-center">
-          <span class="text-[11px] text-slate-500 font-medium">JC Emp Gestor • Versão 1.8</span>
+          <span class="text-[11px] text-slate-500 font-medium">JC Emp Gestor • Versão 1.9</span>
         </div>
       </div>
     </aside>
@@ -749,7 +846,7 @@
             <!-- Código do Pedido -->
             <div>
               <label for="desp-codigo" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                Código do Pedido <span class="text-red-500">*</span>
+                Código do Pedido (iFood) <span class="text-red-500">*</span>
               </label>
               <input
                 type="text"
@@ -789,7 +886,7 @@
             <!-- Telefone do Cliente -->
             <div>
               <label for="desp-telefone" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                Telefone do Cliente <span class="text-red-500">*</span>
+                Telefone/WhatsApp do Cliente (iFood) <span class="text-red-500">*</span>
               </label>
               <input
                 type="tel"
@@ -818,6 +915,12 @@
               </div>
             </div>
 
+            <div class="md:col-span-2 lg:col-span-3">
+              <label for="desp-endereco" class="block text-sm font-semibold text-slate-700 mb-1.5">Endereço de Entrega</label>
+              <input type="text" id="desp-endereco" placeholder="Rua, número, bairro, cidade (destino no mapa do cliente)"
+                class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 transition" />
+            </div>
+
             <!-- Motoboy -->
             <div class="md:col-span-2 lg:col-span-2">
               <label for="desp-motoboy" class="block text-sm font-semibold text-slate-700 mb-1.5">
@@ -840,8 +943,15 @@
                 <i data-lucide="send" class="w-5 h-5"></i>
                 <span>Despachar Pedido</span>
               </button>
+              <button type="button" onclick="salvarAguardandoDespacho()" class="w-full mt-2 py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-xl transition">Salvar aguardando despacho</button>
             </div>
           </form>
+        </div>
+
+        <!-- Acompanhamento de entregas (v1.9) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+          <h2 class="text-lg font-bold text-slate-900">Acompanhamento das Entregas</h2>
+          <div id="acompanhamento-entregas" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-4 text-center"></div>
         </div>
 
         <!-- Lista de Pedidos Já Despachados -->
@@ -885,6 +995,16 @@
             </table>
           </div>
         </div>
+      </section>
+
+      <!-- TELA DO MOTOBOY (v1.9): só as entregas dele -->
+      <section id="view-motoboy" class="hidden space-y-6">
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+          <h1 class="text-2xl font-extrabold text-slate-900">Minhas Entregas</h1>
+          <p class="text-sm text-slate-500 mt-0.5">Inicie a rota para compartilhar seu GPS com o cliente durante a entrega. Mantenha esta tela aberta.</p>
+          <p id="motoboy-gps-status" class="mt-3 text-sm font-semibold text-slate-600"></p>
+        </div>
+        <div id="motoboy-entregas" class="space-y-4"></div>
       </section>
 
       <!-- =================================================================
@@ -939,6 +1059,11 @@
                 </div>
               </div>
               <p class="text-[11px] text-slate-500">* Se o valor fixo ficar em branco, o relatório usará a taxa do bairro da entrega.</p>
+              <div class="pt-2 border-t border-slate-100 space-y-3">
+                <p class="text-xs font-bold text-slate-700 uppercase">Acesso do motoboy (rastreamento)</p>
+                <input type="text" id="mot-email" placeholder="E-mail ou código de acesso (opcional)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                <input type="password" id="mot-senha" placeholder="Senha do motoboy (opcional)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
               <button type="submit" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm transition">
                 Cadastrar Motoboy
               </button>
@@ -2043,6 +2168,9 @@
     function isGestor() {
       return !!currentUser && currentUser.role === 'GESTOR';
     }
+    function isMotoboy() {
+      return !!currentUser && currentUser.role === 'MOTOBOY';
+    }
     function isAdminLoja() {
       return !!currentUser && !isMasterSession() && currentUser.role === 'ADMIN_LOJA';
     }
@@ -2050,13 +2178,14 @@
       if (!user) return '';
       if (isMasterUser(user)) return 'Master';
       if (user.role === 'GESTOR') return 'Gestor';
+      if (user.role === 'MOTOBOY') return 'Motoboy';
       return 'Admin da Loja';
     }
     // Gestor opera dentro da loja do admin que o cadastrou: o dono dos
     // registros que ele vê e cria é o admin (donoId), não o próprio gestor.
     function donoIdAtual() {
       if (!currentUser || isMasterSession()) return null;
-      if (currentUser.role === 'GESTOR') return currentUser.donoId || currentUser.id;
+      if (currentUser.role === 'GESTOR' || currentUser.role === 'MOTOBOY') return currentUser.donoId || currentUser.id;
       return currentUser.id;
     }
     function pertenceAoLoginAtual(registro) {
@@ -2071,7 +2200,10 @@
     function empresasVisiveis() { return registrosVisiveis('empresas'); }
     function motoboysVisiveis() { return registrosVisiveis('motoboys'); }
     function bairrosVisiveis() { return registrosVisiveis('bairros'); }
-    function pedidosVisiveis() { return registrosVisiveis('pedidos'); }
+    function pedidosVisiveis() {
+      const lista = registrosVisiveis('pedidos');
+      return isMotoboy() ? lista.filter(p => p.motoboyId === currentUser.motoboyId) : lista;
+    }
     function lojasDoLoginAtual() {
       return lojasVisiveis();
     }
@@ -2675,6 +2807,7 @@
 
     function logout() {
       pararPolling();
+      pararCompartilharGps();
       clearToken();
       apiOnline = false;
       atualizarIndicadorApi();
@@ -2692,7 +2825,7 @@
       document.getElementById('app-shell').classList.remove('hidden');
 
       if (isMasterSession()) currentUser.nome = MASTER_NAME;
-      const roleLabel = isMasterSession() ? 'Master' : (isGestor() ? 'Gestor' : 'Admin da Loja');
+      const roleLabel = isMasterSession() ? 'Master' : (isGestor() ? 'Gestor' : (isMotoboy() ? 'Motoboy' : 'Admin da Loja'));
       document.getElementById('sidebar-user-name').textContent = currentUser.nome;
       document.getElementById('sidebar-user-badge').textContent = roleLabel;
       document.getElementById('mobile-user-role').textContent = `${currentUser.nome} (${roleLabel})`;
@@ -2702,13 +2835,19 @@
       if (isMasterSession()) {
         setReportPreset('semanal');
       }
-      navigateTo(isMasterSession() ? 'master' : (isGestor() ? 'despacho' : 'dashboard'));
+      navigateTo(isMasterSession() ? 'master' : (isMotoboy() ? 'motoboy' : (isGestor() ? 'despacho' : 'dashboard')));
       if (getToken()) iniciarPolling();
     }
 
     function applyRolePermissions() {
       const gestor = isGestor();
       const adminLoja = isAdminLoja();
+      const navMotoboy = document.getElementById('nav-btn-motoboy');
+      if (navMotoboy) navMotoboy.classList.toggle('hidden', !isMotoboy());
+      if (isMotoboy()) {
+        ['nav-btn-dashboard','nav-btn-despacho','nav-btn-cadastros','nav-btn-master','nav-btn-relatorios','nav-btn-notasfiscais','btn-reset-demo']
+          .forEach(id => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); });
+      }
 
       // Gestor não vê Relatórios (nem o atalho de relatórios do dashboard).
       const navRelatorios = document.getElementById('nav-btn-relatorios');
@@ -2795,12 +2934,14 @@
       if (isMasterSession() && !['master', 'relatorios'].includes(view)) {
         view = 'master';
       }
+      if (isMotoboy() && view !== 'motoboy') view = 'motoboy';
+      if (!isMotoboy() && view === 'motoboy') view = isGestor() ? 'despacho' : 'dashboard';
 
       currentView = view;
       toggleMobileSidebar(false);
 
       // Esconde todas as telas
-      ['dashboard', 'despacho', 'cadastros', 'master', 'relatorios', 'notasfiscais'].forEach(v => {
+      ['dashboard', 'despacho', 'cadastros', 'master', 'relatorios', 'notasfiscais', 'motoboy'].forEach(v => {
         document.getElementById(`view-${v}`).classList.add('hidden');
       });
       document.getElementById(`view-${view}`).classList.remove('hidden');
@@ -2831,6 +2972,7 @@
       if (view === 'master') renderMasterPanel();
       if (view === 'relatorios') renderReport();
       if (view === 'notasfiscais') renderNotasFiscaisView();
+      if (view === 'motoboy') renderMotoboyView();
 
       lucide.createIcons();
     }
@@ -3007,7 +3149,7 @@
       const selectMotoboy = document.getElementById('desp-motoboy');
       const ativos = motoboysVisiveis().filter(m => m.ativo);
       selectMotoboy.innerHTML = ativos.length
-        ? ativos.map(m => `<option value="${m.id}">${m.nome} (${m.placa})</option>`).join('')
+        ? '<option value="">Definir no despacho…</option>' + ativos.map(m => `<option value="${m.id}">${m.nome} — ${m.telefone} (${m.placa})</option>`).join('')
         : '<option value="">Nenhum motoboy ativo</option>';
 
       renderPedidosTable();
@@ -3095,12 +3237,14 @@
         codigoPedido,
         clienteNome,
         clienteTelefone,
+        enderecoEntrega: document.getElementById('desp-endereco').value.trim(),
         lojaId,
         bairroId,
         valorTaxa: bairro ? Number(bairro.taxa) : 0,
         motoboyId,
         status: 'EM_ROTA',
         motivoCancelamento: '',
+        rastreio: { status: 'DESPACHADO', historico: [{ status: 'DESPACHADO', em: new Date().toISOString(), por: currentUser.nome }] },
         despachadoEm: new Date().toISOString(),
         criadoPorId: currentUser.id,
         donoId: donoIdAtual()
@@ -3119,11 +3263,13 @@
 
       renderPedidosTable();
       showToast(`Pedido #${numeroPedido} despachado com sucesso!`);
+      despacharComRastreio(novoPedido);
     });
 
     document.getElementById('search-pedidos').addEventListener('input', renderPedidosTable);
 
     function renderPedidosTable() {
+      renderAcompanhamentoEntregas();
       const term = document.getElementById('search-pedidos').value.trim().toLowerCase();
       const tbody = document.getElementById('despacho-table-body');
 
@@ -3163,6 +3309,10 @@
               <td class="py-3.5 px-4 text-xs text-slate-500">${formatDateTime(p.despachadoEm)}</td>
               <td class="py-3.5 px-4">${renderStatusBadgeAndControls(p)}</td>
               <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
+                ${statusRastreio(p) === 'AGUARDANDO_DESPACHO'
+                  ? `<button onclick="abrirModalDespachar('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition">DESPACHAR PEDIDO</button>`
+                  : (p.status !== 'ENTREGUE' && p.status !== 'CANCELADO'
+                    ? `<button onclick="mostrarLinkRastreio('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition" title="Link de rastreamento e WhatsApp do cliente">Rastreio / WhatsApp</button>` : '')}
                 <button onclick="deletePedido('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition" title="Estornar / Excluir">
                   Excluir
                 </button>
@@ -3185,6 +3335,16 @@
       if (norm === 'CANCELADO') return 'Cancelado';
       return 'Em Rota';
     }
+    function statusRastreio(p) {
+      if (p.status === 'ENTREGUE') return 'ENTREGUE';
+      if (p.status === 'CANCELADO') return 'CANCELADO';
+      return (p.rastreio && p.rastreio.status) || 'EM_ROTA';
+    }
+    function rotuloRastreio(st) {
+      return { AGUARDANDO_DESPACHO: 'Aguardando despacho', DESPACHADO: 'Pedido despachado',
+        EM_ROTA: 'Em rota', PROBLEMA: 'Problema na entrega', ENTREGUE: 'Entregue',
+        CANCELADO: 'Entrega cancelada' }[st] || st;
+    }
 
     function renderStatusBadgeAndControls(p) {
       const norm = getNormalizedStatus(p.status);
@@ -3194,6 +3354,7 @@
           ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200">Cancelado</span>'
           : '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">Em Rota</span>';
 
+      const rastHtml = `<div class="mt-1 text-[11px] text-slate-500">${rotuloRastreio(statusRastreio(p))}${p.rastreio && p.rastreio.confirmadoPor ? ' • confirmado por ' + escapeHtml(p.rastreio.confirmadoPor) : ''}${p.rastreio && p.rastreio.problemaMotivo ? ' • ' + escapeHtml(p.rastreio.problemaMotivo) : ''}</div>`;
       const motivoHtml = (norm === 'CANCELADO' && p.motivoCancelamento)
         ? `<div class="mt-1.5 text-[11px] text-red-700 bg-red-50/80 border border-red-200/80 rounded-lg px-2 py-1 max-w-[230px] leading-snug"><strong>Motivo:</strong> ${p.motivoCancelamento}</div>`
         : '';
@@ -3227,6 +3388,7 @@
               Cancelado
             </button>
           </div>
+          ${rastHtml}
           ${motivoHtml}
         </div>
       `;
@@ -3236,6 +3398,12 @@
       const p = pedidosVisiveis().find(item => item.id === id);
       if (!p) return;
       p.status = newStatus;
+      if (!p.rastreio) p.rastreio = { historico: [] };
+      p.rastreio.status = newStatus;
+      if (!Array.isArray(p.rastreio.historico)) p.rastreio.historico = [];
+      p.rastreio.historico.push({ status: newStatus, em: new Date().toISOString(), por: currentUser.nome });
+      if (newStatus === 'ENTREGUE') { p.rastreio.entregueEm = new Date().toISOString(); p.rastreio.confirmadoPor = isGestor() ? 'gestor' : 'admin'; }
+      sincronizarStatusRastreio(p, newStatus);
       if (newStatus !== 'CANCELADO') {
         p.motivoCancelamento = '';
       }
@@ -3277,6 +3445,9 @@
       if (p) {
         p.status = 'CANCELADO';
         p.motivoCancelamento = motivo;
+        if (!p.rastreio) p.rastreio = { historico: [] };
+        p.rastreio.status = 'CANCELADO';
+        sincronizarStatusRastreio(p, 'CANCELADO');
         saveDB();
         closeCancelModal();
         if (currentView === 'dashboard') renderDashboard();
@@ -3340,6 +3511,9 @@
             </span>
           </td>
           <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+            <button onclick="abrirModalAcessoMotoboy('${m.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold" title="Login do motoboy para compartilhar GPS">
+              ${db.usuarios.some(u => u.role === 'MOTOBOY' && u.motoboyId === m.id) ? 'Acesso ✓' : 'Criar acesso'}
+            </button>
             <button onclick="toggleMotoboyStatus('${m.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
               ${m.ativo ? 'Desativar' : 'Ativar'}
             </button>
@@ -3442,8 +3616,9 @@
     document.getElementById('form-cad-motoboy').addEventListener('submit', function (e) {
       e.preventDefault();
       const valorRaw = document.getElementById('mot-valor').value;
+      const novoMotoboyId = 'mot-' + Date.now();
       db.motoboys.push({
-        id: 'mot-' + Date.now(),
+        id: novoMotoboyId,
         nome: document.getElementById('mot-nome').value.trim(),
         telefone: document.getElementById('mot-telefone').value.trim(),
         placa: document.getElementById('mot-placa').value.trim().toUpperCase(),
@@ -3452,6 +3627,12 @@
         criadoPorId: currentUser.id,
         donoId: donoIdAtual()
       });
+      const emailAcesso = document.getElementById('mot-email').value.trim();
+      const senhaAcesso = document.getElementById('mot-senha').value;
+      if (emailAcesso && senhaAcesso) {
+        const erro = criarAcessoMotoboy(novoMotoboyId, emailAcesso, senhaAcesso);
+        if (erro) showToast(erro, 'warning');
+      }
       saveDB();
       this.reset();
       renderCadastrosView();
@@ -3632,7 +3813,7 @@
         BLOQUEADO: 'bg-red-50 text-red-700'
       };
       const counts = { PENDENTE: 0, LIBERADO: 0, BLOQUEADO: 0 };
-      const todosClientes = db.usuarios.filter(u => !isMasterUser(u));
+      const todosClientes = db.usuarios.filter(u => !isMasterUser(u) && u.role !== 'MOTOBOY');
       todosClientes.forEach(u => { counts[getStatusAcesso(u)]++; });
       const faturamentoTotal = (db.pedidos || [])
         .filter(p => getNormalizedStatus(p.status) !== 'CANCELADO')
@@ -3647,7 +3828,7 @@
       atualizarBadgeMaster();
       renderMasterNFs();
 
-      const clientes = db.usuarios.filter(u => !isMasterUser(u)).sort((a, b) => {
+      const clientes = db.usuarios.filter(u => !isMasterUser(u) && u.role !== 'MOTOBOY').sort((a, b) => {
         const ordem = { PENDENTE: 0, LIBERADO: 1, BLOQUEADO: 2 };
         return ordem[getStatusAcesso(a)] - ordem[getStatusAcesso(b)];
       });
@@ -4371,7 +4552,7 @@
 
     let lastReportExportData = { title: '', subtitle: '', headers: [], rows: [], summary: '' };
 
-    // Lista suspensa de motoboy (v1.8): aparece só no relatório por
+    // Lista suspensa de motoboy (v1.9): aparece só no relatório por
     // motoboy, com os motoboys visíveis do login (isolamento donoId;
     // master vê todos). Retorna o id escolhido ('' = todos).
     function atualizarDropdownMotoboyRelatorio(tipo) {
@@ -4594,7 +4775,7 @@
         doc.setTextColor(255, 255, 255);
         doc.setFontSize(16);
         doc.setFont('helvetica', 'bold');
-        doc.text('JC Emp Gestor v1.8 — ' + lastReportExportData.title, 14, 12);
+        doc.text('JC Emp Gestor v1.9 — ' + lastReportExportData.title, 14, 12);
 
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
@@ -4609,7 +4790,7 @@
           alternateRowStyles: { fillColor: [248, 250, 252] }
         });
 
-        const fileName = `relatorio-jc-emp-gestor-v1.8-${new Date().toISOString().slice(0, 10)}.pdf`;
+        const fileName = `relatorio-jc-emp-gestor-v1.9-${new Date().toISOString().slice(0, 10)}.pdf`;
         doc.save(fileName);
         showToast(`PDF "${fileName}" gerado e baixado com sucesso!`);
       } catch (err) {
@@ -4619,10 +4800,455 @@
     }
 
     // =========================================================================
+    // 7B. DESPACHO + RASTREAMENTO ESTILO UBER (v1.9)
+    // Etapa 1 gestor seleciona pedido e motoboy; Etapa 2 despacho gera
+    // link individual e envia pelo WhatsApp do cliente (contato do
+    // pedido, origem iFood, código do pedido como identificação);
+    // Etapa 3 cliente acompanha no mapa sem login; Etapa 4 cliente
+    // confirma o recebimento e o pedido é finalizado.
+    // =========================================================================
+    let gpsWatchId = null;
+    let gpsPedidoId = null;
+    let gpsUltimoEnvio = 0;
+    let gpsWakeLock = null;
+    let rastreioTokenPublico = null;
+    let rastreioPollTimer = null;
+    let rastMapa = null, rastMarcador = null, rastDestinoMarcador = null;
+
+    function linkRastreio(token) {
+      return location.origin + location.pathname + '?rastreio=' + token;
+    }
+    function telefoneWhats(numero) {
+      let d = String(numero || '').replace(/\D/g, '');
+      if (d && !d.startsWith('55')) d = '55' + d;
+      return d;
+    }
+    function mensagemWhatsRastreio(pedido, link) {
+      return 'Olá! Seu pedido ' + (pedido.codigoPedido || ('#' + pedido.numeroPedido)) +
+        ' já saiu para entrega! 🛵\n\nNosso entregador está a caminho.\n\n' +
+        'Acompanhe sua entrega em tempo real pelo link abaixo:\n\n' + link +
+        '\n\nObrigado por comprar conosco!';
+    }
+
+    async function geocodificarDestino(pedido) {
+      // Destino no mapa quando o endereço resolve (OpenStreetMap/Nominatim).
+      if (!pedido.enderecoEntrega || pedido.destinoLat) return;
+      try {
+        const q = encodeURIComponent(pedido.enderecoEntrega);
+        const res = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + q);
+        const arr = await res.json();
+        if (arr && arr[0]) {
+          pedido.destinoLat = Number(arr[0].lat);
+          pedido.destinoLng = Number(arr[0].lon);
+          saveDB();
+        }
+      } catch (e) { /* destino é opcional */ }
+    }
+
+    async function despacharComRastreio(pedido) {
+      await geocodificarDestino(pedido);
+      await sincronizarAgora();
+      try {
+        const resp = await apiFetch('/tracking/dispatch', {
+          method: 'POST', auth: true, body: { pedidoId: pedido.id }
+        });
+        mostrarModalLinkRastreio(pedido, linkRastreio(resp.token));
+      } catch (e) {
+        showToast('Pedido despachado, mas o link de rastreamento não foi gerado (sem conexão?). Use "Rastreio / WhatsApp" na lista para tentar de novo.', 'warning');
+      }
+    }
+
+    function mostrarModalLinkRastreio(pedido, link) {
+      document.getElementById('rastreio-link-label').textContent =
+        'Pedido ' + (pedido.codigoPedido || ('#' + pedido.numeroPedido)) +
+        ' • Cliente ' + pedido.clienteNome + ' (' + pedido.clienteTelefone + ')';
+      document.getElementById('rastreio-link-url').value = link;
+      const whats = document.getElementById('rastreio-link-whats');
+      whats.href = 'https://wa.me/' + telefoneWhats(pedido.clienteTelefone) +
+        '?text=' + encodeURIComponent(mensagemWhatsRastreio(pedido, link));
+      const modal = document.getElementById('modal-rastreio-link');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function fecharModalRastreioLink() {
+      const m = document.getElementById('modal-rastreio-link');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function copiarLinkRastreio() {
+      const input = document.getElementById('rastreio-link-url');
+      input.select();
+      if (navigator.clipboard) navigator.clipboard.writeText(input.value);
+      else document.execCommand('copy');
+      showToast('Link de rastreamento copiado!');
+    }
+    async function mostrarLinkRastreio(pedidoId) {
+      const pedido = pedidosVisiveis().find(p => p.id === pedidoId);
+      if (!pedido) return;
+      await sincronizarAgora();
+      try {
+        const resp = await apiFetch('/tracking/dispatch', {
+          method: 'POST', auth: true, body: { pedidoId: pedido.id }
+        });
+        mostrarModalLinkRastreio(pedido, linkRastreio(resp.token));
+      } catch (e) {
+        showToast('Não foi possível gerar o link agora. Confira a conexão e tente de novo.', 'error');
+      }
+    }
+
+    function salvarAguardandoDespacho() {
+      const numeroPedido = document.getElementById('desp-numero').value.trim();
+      const codigoPedido = document.getElementById('desp-codigo').value.trim().toUpperCase();
+      const lojaId = document.getElementById('desp-loja').value;
+      const clienteNome = document.getElementById('desp-cliente').value.trim();
+      const clienteTelefone = document.getElementById('desp-telefone').value.trim();
+      const bairroId = document.getElementById('desp-bairro').value;
+      if (!numeroPedido || !codigoPedido || !lojaId || !clienteNome || !clienteTelefone || !bairroId) {
+        showToast('Preencha número, código (iFood), loja, cliente, telefone e bairro.', 'warning');
+        return;
+      }
+      if (pedidosVisiveis().some(p => p.numeroPedido.trim().toLowerCase() === numeroPedido.toLowerCase())) {
+        showToast('Número de pedido duplicado!', 'error');
+        return;
+      }
+      const bairro = bairrosVisiveis().find(b => b.id === bairroId);
+      db.pedidos.unshift({
+        id: 'ped-' + Date.now(), numeroPedido, codigoPedido, clienteNome, clienteTelefone,
+        enderecoEntrega: document.getElementById('desp-endereco').value.trim(),
+        lojaId, bairroId, valorTaxa: bairro ? Number(bairro.taxa) : 0,
+        motoboyId: document.getElementById('desp-motoboy').value || '',
+        status: 'EM_ROTA', motivoCancelamento: '',
+        rastreio: { status: 'AGUARDANDO_DESPACHO', historico: [{ status: 'AGUARDANDO_DESPACHO', em: new Date().toISOString(), por: currentUser.nome }] },
+        despachadoEm: new Date().toISOString(), criadoPorId: currentUser.id, donoId: donoIdAtual()
+      });
+      saveDB();
+      document.getElementById('form-despacho').reset();
+      renderPedidosTable();
+      showToast('Pedido #' + numeroPedido + ' aguardando despacho.');
+    }
+
+    function abrirModalDespachar(pedidoId) {
+      const pedido = pedidosVisiveis().find(p => p.id === pedidoId);
+      if (!pedido) return;
+      document.getElementById('despachar-pedido-id').value = pedido.id;
+      document.getElementById('despachar-pedido-label').textContent =
+        'Pedido ' + (pedido.codigoPedido || ('#' + pedido.numeroPedido)) + ' • ' +
+        pedido.clienteNome + ' (' + pedido.clienteTelefone + ')' +
+        (pedido.enderecoEntrega ? ' • ' + pedido.enderecoEntrega : '');
+      const ativos = motoboysVisiveis().filter(m => m.ativo);
+      document.getElementById('despachar-motoboy').innerHTML = ativos.length
+        ? ativos.map(m => `<option value="${m.id}" ${m.id === pedido.motoboyId ? 'selected' : ''}>${escapeHtml(m.nome)} — ${escapeHtml(m.telefone)}</option>`).join('')
+        : '<option value="">Nenhum motoboy ativo</option>';
+      const modal = document.getElementById('modal-despachar');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function fecharModalDespachar() {
+      const m = document.getElementById('modal-despachar');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function confirmarDespachoModal() {
+      const pedido = pedidosVisiveis().find(p => p.id === document.getElementById('despachar-pedido-id').value);
+      const motoboyId = document.getElementById('despachar-motoboy').value;
+      if (!pedido || !motoboyId) { showToast('Selecione o motoboy.', 'warning'); return; }
+      pedido.motoboyId = motoboyId;
+      pedido.despachadoEm = new Date().toISOString();
+      if (!pedido.rastreio) pedido.rastreio = { historico: [] };
+      pedido.rastreio.status = 'DESPACHADO';
+      if (!Array.isArray(pedido.rastreio.historico)) pedido.rastreio.historico = [];
+      pedido.rastreio.historico.push({ status: 'DESPACHADO', em: pedido.despachadoEm, por: currentUser.nome });
+      saveDB();
+      fecharModalDespachar();
+      renderPedidosTable();
+      despacharComRastreio(pedido);
+    }
+
+    function renderAcompanhamentoEntregas() {
+      const el = document.getElementById('acompanhamento-entregas');
+      if (!el) return;
+      const lista = pedidosVisiveis();
+      const conta = st => lista.filter(p => statusRastreio(p) === st).length;
+      const cards = [
+        ['Aguardando despacho', conta('AGUARDANDO_DESPACHO')],
+        ['Despachados', conta('DESPACHADO')],
+        ['Em rota', conta('EM_ROTA')],
+        ['Problemas', conta('PROBLEMA')],
+        ['Entregues', conta('ENTREGUE')],
+        ['Cancelados', conta('CANCELADO')],
+      ];
+      el.innerHTML = cards.map(([rotulo, n]) =>
+        `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+           <p class="text-2xl font-extrabold text-slate-900">${n}</p>
+           <p class="text-[11px] font-semibold text-slate-500 uppercase">${rotulo}</p>
+         </div>`).join('');
+    }
+
+    async function sincronizarStatusRastreio(pedido, status, motivo) {
+      if (!getToken()) return;
+      try {
+        await apiFetch('/tracking/status', {
+          method: 'POST', auth: true,
+          body: { pedidoId: pedido.id, status, motivo: motivo || '' }
+        });
+      } catch (e) { /* estado local já gravado; polling reconcilia */ }
+    }
+
+    // --- Acesso do motoboy ---
+    function criarAcessoMotoboy(motoboyId, email, senha) {
+      if (senha.length < 6) return 'Senha do motoboy precisa de pelo menos 6 caracteres; acesso não criado.';
+      if (emailNormalizado(email) === MASTER_EMAIL) return 'E-mail do master não pode ser do motoboy.';
+      const existente = db.usuarios.find(u => u.role === 'MOTOBOY' && u.motoboyId === motoboyId);
+      if (db.usuarios.some(u => u !== existente && emailNormalizado(u.email) === emailNormalizado(email))) {
+        return 'Já existe um acesso com este e-mail/código.';
+      }
+      const motoboy = db.motoboys.find(m => m.id === motoboyId);
+      if (existente) {
+        existente.email = email; existente.senha = senha;
+        existente.nome = motoboy ? motoboy.nome : existente.nome;
+        existente.statusAcesso = 'LIBERADO'; existente.ativo = true;
+      } else {
+        db.usuarios.push({
+          id: 'usr-motoboy-' + Date.now(), nome: motoboy ? motoboy.nome : 'Motoboy',
+          email, senha, role: 'MOTOBOY', tipo: 'MOTOBOY', motoboyId,
+          donoId: donoIdAtual(), ativo: true, statusAcesso: 'LIBERADO',
+          criadoEm: new Date().toISOString()
+        });
+      }
+      return null;
+    }
+    function abrirModalAcessoMotoboy(motoboyId) {
+      const m = motoboysVisiveis().find(x => x.id === motoboyId);
+      if (!m) return;
+      document.getElementById('acesso-motoboy-id').value = motoboyId;
+      const existente = db.usuarios.find(u => u.role === 'MOTOBOY' && u.motoboyId === motoboyId);
+      document.getElementById('acesso-motoboy-label').textContent =
+        m.nome + ' (' + m.telefone + ')' + (existente ? ' — acesso atual: ' + existente.email : ' — ainda sem acesso');
+      document.getElementById('acesso-motoboy-email').value = existente ? existente.email : '';
+      document.getElementById('acesso-motoboy-senha').value = '';
+      const modal = document.getElementById('modal-acesso-motoboy');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+    function fecharModalAcessoMotoboy() {
+      const m = document.getElementById('modal-acesso-motoboy');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function salvarAcessoMotoboy() {
+      const erro = criarAcessoMotoboy(
+        document.getElementById('acesso-motoboy-id').value,
+        document.getElementById('acesso-motoboy-email').value.trim(),
+        document.getElementById('acesso-motoboy-senha').value);
+      if (erro) { showToast(erro, 'error'); return; }
+      saveDB();
+      fecharModalAcessoMotoboy();
+      renderCadastrosView();
+      showToast('Acesso do motoboy salvo! Ele entra com e-mail/código e senha na tela de login.');
+    }
+
+    // --- Painel do motoboy + GPS ---
+    function renderMotoboyView() {
+      const el = document.getElementById('motoboy-entregas');
+      if (!el) return;
+      const lista = [...pedidosVisiveis()].sort((a, b) => new Date(b.despachadoEm) - new Date(a.despachadoEm));
+      el.innerHTML = lista.length === 0
+        ? '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-slate-500">Nenhuma entrega atribuída a você.</div>'
+        : lista.map(p => {
+          const loja = lojasVisiveis().find(l => l.id === p.lojaId);
+          const bairro = bairrosVisiveis().find(b => b.id === p.bairroId);
+          const st = statusRastreio(p);
+          const ativa = st !== 'ENTREGUE' && st !== 'CANCELADO';
+          const compartilhando = gpsPedidoId === p.id && gpsWatchId !== null;
+          return `<div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <strong class="text-slate-900">Pedido ${escapeHtml(p.codigoPedido || ('#' + p.numeroPedido))}</strong>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">${rotuloRastreio(st)}</span>
+            </div>
+            <p class="text-sm"><strong>Cliente:</strong> ${escapeHtml(p.clienteNome)} • ${escapeHtml(p.clienteTelefone)}</p>
+            <p class="text-sm"><strong>Loja:</strong> ${loja ? escapeHtml(loja.nome) : '—'} • <strong>Bairro:</strong> ${bairro ? escapeHtml(bairro.nome) : '—'}</p>
+            ${p.enderecoEntrega ? `<p class="text-sm"><strong>Endereço:</strong> ${escapeHtml(p.enderecoEntrega)}</p>` : ''}
+            <p class="text-xs text-slate-500">Despachado: ${formatDateTime(p.despachadoEm)}</p>
+            ${ativa ? `<div class="flex flex-wrap gap-2 pt-1">
+              ${compartilhando
+                ? '<span class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm">📍 Compartilhando GPS…</span>'
+                : `<button onclick="iniciarRotaMotoboy('${p.id}')" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm">Iniciar rota e compartilhar GPS</button>`}
+              <button onclick="problemaEntregaMotoboy('${p.id}')" class="px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-semibold text-sm">Problema na entrega</button>
+              <button onclick="finalizarEntregaMotoboy('${p.id}')" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">Entregue</button>
+            </div>` : ''}
+          </div>`;
+        }).join('');
+      lucide.createIcons();
+    }
+
+    async function iniciarRotaMotoboy(pedidoId) {
+      const statusEl = document.getElementById('motoboy-gps-status');
+      if (!navigator.geolocation) {
+        statusEl.textContent = 'Este aparelho/navegador não tem GPS disponível.';
+        return;
+      }
+      await sincronizarStatusRastreio({ id: pedidoId }, 'EM_ROTA');
+      pararCompartilharGps();
+      gpsPedidoId = pedidoId;
+      statusEl.textContent = 'Pedindo autorização de localização…';
+      try {
+        if (navigator.wakeLock) gpsWakeLock = await navigator.wakeLock.request('screen');
+      } catch (e) { /* wake lock é opcional */ }
+      gpsWatchId = navigator.geolocation.watchPosition(async pos => {
+        const agora = Date.now();
+        if (agora - gpsUltimoEnvio < 8000) return;
+        gpsUltimoEnvio = agora;
+        try {
+          await apiFetch('/tracking/position', {
+            method: 'POST', auth: true,
+            body: { pedidoId, lat: pos.coords.latitude, lng: pos.coords.longitude, precisao: pos.coords.accuracy }
+          });
+          statusEl.textContent = '📍 GPS compartilhando com o cliente (atualizado ' +
+            new Date().toLocaleTimeString('pt-BR') + '). Mantenha esta tela aberta.';
+        } catch (e) {
+          statusEl.textContent = 'Sem conexão para enviar a posição; tentando de novo…';
+        }
+      }, err => {
+        statusEl.textContent = err.code === 1
+          ? 'Localização negada. Ative a permissão de localização do navegador para o cliente acompanhar.'
+          : 'GPS indisponível no momento. Verifique se a localização do celular está ligada.';
+      }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+      renderMotoboyView();
+    }
+
+    function pararCompartilharGps() {
+      if (gpsWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(gpsWatchId);
+      gpsWatchId = null;
+      gpsPedidoId = null;
+      if (gpsWakeLock) { gpsWakeLock.release().catch(() => {}); gpsWakeLock = null; }
+    }
+
+    async function problemaEntregaMotoboy(pedidoId) {
+      const motivo = prompt('Qual o problema na entrega?');
+      if (!motivo) return;
+      await sincronizarStatusRastreio({ id: pedidoId }, 'PROBLEMA', motivo);
+      showToast('Problema registrado. O gestor foi avisado no painel.', 'warning');
+      await buscarEstadoServidor();
+      renderMotoboyView();
+    }
+
+    async function finalizarEntregaMotoboy(pedidoId) {
+      if (!confirm('Confirmar que o pedido foi entregue?')) return;
+      await sincronizarStatusRastreio({ id: pedidoId }, 'ENTREGUE');
+      if (gpsPedidoId === pedidoId) pararCompartilharGps();
+      showToast('Entrega finalizada. GPS encerrado.');
+      await buscarEstadoServidor();
+      renderMotoboyView();
+    }
+
+    // --- Página pública do cliente ---
+    function distanciaKm(lat1, lng1, lat2, lng2) {
+      const R = 6371, rad = x => x * Math.PI / 180;
+      const dLat = rad(lat2 - lat1), dLng = rad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(a));
+    }
+
+    async function atualizarRastreioPublico() {
+      try {
+        const resp = await apiFetch('/tracking/' + rastreioTokenPublico);
+        const r = resp.rastreio;
+        document.getElementById('rast-erro').classList.add('hidden');
+        document.getElementById('rast-subtitulo').textContent =
+          (r.lojaNome || 'Sua entrega') + ' • Pedido ' + (r.codigoPedido || ('#' + r.numeroPedido));
+        document.getElementById('rast-status').textContent = rotuloRastreio(r.status);
+        document.getElementById('rast-motoboy').textContent =
+          r.motoboyNome + (r.motoboyTelefone ? ' • ' + r.motoboyTelefone : '');
+        document.getElementById('rast-pedido').textContent =
+          (r.codigoPedido || ('#' + r.numeroPedido));
+        document.getElementById('rast-despachado').textContent =
+          r.despachadoEm ? formatDateTime(r.despachadoEm) : '—';
+        document.getElementById('rast-destino').textContent =
+          r.enderecoEntrega || r.bairroNome || '—';
+        const ligar = document.getElementById('rast-ligar');
+        if (r.motoboyTelefone) {
+          ligar.href = 'tel:' + r.motoboyTelefone.replace(/\D/g, '');
+          ligar.classList.remove('hidden');
+        }
+        const entregue = r.status === 'ENTREGUE';
+        document.getElementById('rast-confirmar').classList.toggle('hidden', entregue || r.status === 'CANCELADO');
+        document.getElementById('rast-confirmado').classList.toggle('hidden', !entregue);
+
+        const semGps = document.getElementById('rast-sem-gps');
+        if (r.lat != null && r.lng != null) {
+          semGps.classList.add('hidden');
+          if (!rastMapa && window.L) {
+            rastMapa = L.map('rast-mapa').setView([r.lat, r.lng], 15);
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+              attribution: '© OpenStreetMap'
+            }).addTo(rastMapa);
+            rastMarcador = L.marker([r.lat, r.lng]).addTo(rastMapa).bindPopup('🛵 ' + r.motoboyNome);
+          }
+          if (rastMapa) {
+            rastMarcador.setLatLng([r.lat, r.lng]);
+            if (r.destinoLat != null && r.destinoLng != null) {
+              if (!rastDestinoMarcador) {
+                rastDestinoMarcador = L.marker([r.destinoLat, r.destinoLng]).addTo(rastMapa).bindPopup('📍 Destino');
+              }
+              rastMapa.fitBounds([[r.lat, r.lng], [r.destinoLat, r.destinoLng]], { padding: [40, 40] });
+              const km = distanciaKm(r.lat, r.lng, r.destinoLat, r.destinoLng);
+              const min = Math.max(1, Math.round(km / 25 * 60));
+              document.getElementById('rast-previsao').textContent =
+                'cerca de ' + min + ' min (' + km.toFixed(1).replace('.', ',') + ' km, sem trânsito)';
+            } else {
+              rastMapa.panTo([r.lat, r.lng]);
+              document.getElementById('rast-previsao').textContent = 'motoboy a caminho';
+            }
+          }
+          document.getElementById('rast-idade').textContent =
+            r.posicaoIdadeSeg != null
+              ? (r.posicaoIdadeSeg <= 20 ? 'Localização atualizada agora.' :
+                 'Última localização há ' + (r.posicaoIdadeSeg < 60 ? r.posicaoIdadeSeg + 's' :
+                   Math.round(r.posicaoIdadeSeg / 60) + ' min') + ' — pode não ser a posição atual.')
+              : '';
+        } else {
+          semGps.classList.remove('hidden');
+          semGps.textContent = entregue
+            ? 'Entrega concluída.'
+            : 'Aguardando o motoboy compartilhar a localização GPS…';
+          document.getElementById('rast-previsao').textContent = '—';
+        }
+        if (entregue || r.status === 'CANCELADO') {
+          if (rastreioPollTimer) { clearInterval(rastreioPollTimer); rastreioPollTimer = null; }
+        }
+      } catch (e) {
+        const erro = document.getElementById('rast-erro');
+        erro.textContent = e.message || 'Não foi possível carregar o rastreamento.';
+        erro.classList.remove('hidden');
+      }
+    }
+
+    async function confirmarRecebimentoCliente() {
+      if (!confirm('Você recebeu o pedido?')) return;
+      try {
+        await apiFetch('/tracking/confirm', {
+          method: 'POST', body: { token: rastreioTokenPublico }
+        });
+        showToast('Entrega confirmada. Obrigado!');
+        atualizarRastreioPublico();
+      } catch (e) {
+        showToast(e.message || 'Não foi possível confirmar.', 'error');
+      }
+    }
+
+    function iniciarRastreioPublicoSeNecessario() {
+      const token = new URLSearchParams(location.search).get('rastreio');
+      if (!token) return false;
+      rastreioTokenPublico = token;
+      document.getElementById('screen-login').classList.add('hidden');
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('screen-rastreio').classList.remove('hidden');
+      lucide.createIcons();
+      atualizarRastreioPublico();
+      rastreioPollTimer = setInterval(atualizarRastreioPublico, 10000);
+      return true;
+    }
+
+    // =========================================================================
     // 8. INICIALIZAÇÃO AO CARREGAR A PÁGINA
     // =========================================================================
     window.addEventListener('DOMContentLoaded', async () => {
       lucide.createIcons();
+      if (iniciarRastreioPublicoSeNecessario()) return;
       atualizarIndicadorApi();
       // Sincronização inicial (v1.6): com token salvo, tenta buscar o
       // estado do banco compartilhado antes de validar a sessão. Em
