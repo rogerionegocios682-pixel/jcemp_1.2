@@ -25,6 +25,16 @@ const MASTER_NAME = 'Rogerio Herculano';
 const MAX_LOJAS_POR_LOGIN = 4;
 const CODIGO_RECUPERACAO_VALIDADE_MS = 24 * 60 * 60 * 1000;
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// Recuperação da senha master (v1.10): só funciona se o dono criar a
+// variável MASTER_RECOVERY_CODE na Vercel (Production) com um código forte
+// temporário. Sem a variável (ou curta demais), a recuperação fica
+// desligada. Nenhum valor padrão no código; o código nunca é logado nem
+// devolvido em resposta. Depois de recuperar, apagar a variável e
+// reimplantar desliga a recuperação de novo.
+const MASTER_RECOVERY_MIN_LENGTH = 16;
+const MASTER_RECOVERY_MAX_ATTEMPTS = 5;
+const MASTER_RECOVERY_WINDOW_MS = 15 * 60 * 1000;
+const masterRecoveryAttempts = new Map(); // ip -> [timestamps de falhas]
 const FILE_FALLBACK = process.env.JCEMP_STATE_FILE || path.join('/tmp', 'jcemp_state.json');
 const TRACKING_FILE_FALLBACK = process.env.JCEMP_TRACKING_FILE || path.join('/tmp', 'jcemp_tracking.json');
 const TRACKING_TTL_MS = 24 * 60 * 60 * 1000;
@@ -324,6 +334,7 @@ function signToken(user) {
     role: user.role || '',
     donoId: user.donoId || null,
     motoboyId: user.motoboyId || null,
+    tv: Number(user.tokenVersion) || 0,
     exp: Date.now() + TOKEN_TTL_MS,
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
@@ -377,7 +388,7 @@ function getStatusAcesso(user) {
 }
 
 function publicUser(user) {
-  const { senha, codigoRecuperacao, codigoRecuperacaoEm, ...rest } = user;
+  const { senha, codigoRecuperacao, codigoRecuperacaoEm, tokenVersion, ...rest } = user;
   return rest;
 }
 
@@ -453,6 +464,11 @@ async function requireAuth(req) {
   const db = await ensureDatabaseLoaded();
   const user = db.usuarios.find((u) => u.id === payload.uid);
   if (!user) return { error: 'Usuário não encontrado.' };
+  // Sessões emitidas antes de uma troca/recuperação de senha (tokenVersion
+  // menor que a atual) deixam de valer.
+  if ((Number(payload.tv) || 0) !== (Number(user.tokenVersion) || 0)) {
+    return { error: 'Sessão encerrada. Entre novamente.' };
+  }
   if (!isMasterUser(user) && getStatusAcesso(user) !== 'LIBERADO') {
     return { error: 'Acesso desativado pelo login master.' };
   }
@@ -781,7 +797,92 @@ async function handleTrackingStatus(req, res, body) {
 // ---------------------------------------------------------------------------
 async function handleHealth(req, res) {
   await ensureDatabaseLoaded();
-  sendJson(res, 200, { status: 'ok', ...getDatabaseBackendInfo() });
+  sendJson(res, 200, {
+    status: 'ok',
+    ...getDatabaseBackendInfo(),
+    recuperacaoMasterAtiva: masterRecoveryCode() !== null,
+  });
+}
+
+// Código de recuperação configurado pelo dono na Vercel, ou null quando a
+// recuperação está desligada (variável ausente ou curta demais).
+function masterRecoveryCode() {
+  const code = process.env.MASTER_RECOVERY_CODE?.trim();
+  return code && code.length >= MASTER_RECOVERY_MIN_LENGTH ? code : null;
+}
+
+function masterRecoveryClientIp(req) {
+  const forwarded = String(req.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
+  return forwarded || req.socket?.remoteAddress || 'desconhecido';
+}
+
+function masterRecoveryRateLimited(ip) {
+  const agora = Date.now();
+  const recentes = (masterRecoveryAttempts.get(ip) || [])
+    .filter((t) => agora - t < MASTER_RECOVERY_WINDOW_MS);
+  masterRecoveryAttempts.set(ip, recentes);
+  return recentes.length >= MASTER_RECOVERY_MAX_ATTEMPTS;
+}
+
+function masterRecoveryRegisterFailure(ip) {
+  const recentes = masterRecoveryAttempts.get(ip) || [];
+  recentes.push(Date.now());
+  masterRecoveryAttempts.set(ip, recentes);
+}
+
+// Comparação em tempo constante via hash (não vaza tamanho nem prefixo).
+function timingSafeStringEqual(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
+async function handleMasterRecovery(req, res, body) {
+  const expected = masterRecoveryCode();
+  if (!expected) {
+    return sendJson(res, 403, {
+      error: 'Recuperação da senha master desligada. Crie a variável MASTER_RECOVERY_CODE na Vercel e reimplante para ativar.',
+      code: 'RECUPERACAO_DESLIGADA',
+    });
+  }
+  const ip = masterRecoveryClientIp(req);
+  if (masterRecoveryRateLimited(ip)) {
+    return sendJson(res, 429, {
+      error: 'Muitas tentativas. Aguarde 15 minutos e tente de novo.',
+      code: 'MUITAS_TENTATIVAS',
+    });
+  }
+  const codigo = String(body?.codigo || '');
+  const novaSenha = String(body?.novaSenha || '');
+  if (!timingSafeStringEqual(codigo, expected)) {
+    masterRecoveryRegisterFailure(ip);
+    return sendJson(res, 401, { error: 'Código de recuperação incorreto.' });
+  }
+  if (novaSenha.length < 8) {
+    return sendJson(res, 400, { error: 'A nova senha master precisa ter pelo menos 8 caracteres.' });
+  }
+  const db = await ensureDatabaseLoaded();
+  const master = masterAccount(db);
+  if (!master) {
+    return sendJson(res, 409, { error: 'Acesso master ainda não definido. Use o primeiro acesso master.' });
+  }
+  master.senha = novaSenha;
+  // Invalida sessões master emitidas antes da recuperação.
+  master.tokenVersion = (Number(master.tokenVersion) || 0) + 1;
+  if (!Array.isArray(db.auditoriaMaster)) db.auditoriaMaster = [];
+  db.auditoriaMaster.push({
+    acao: 'RECUPERACAO_SENHA_MASTER',
+    em: new Date().toISOString(),
+    origem: 'MASTER_RECOVERY_CODE',
+  });
+  if (db.auditoriaMaster.length > 50) db.auditoriaMaster = db.auditoriaMaster.slice(-50);
+  queuePersist(db);
+  await flushDatabaseWrites();
+  masterRecoveryAttempts.delete(ip);
+  sendJson(res, 200, {
+    ok: true,
+    message: 'Senha master redefinida. Entre com a nova senha e apague a variável MASTER_RECOVERY_CODE na Vercel, reimplantando em seguida.',
+  });
 }
 
 async function handleSetupMaster(req, res, body) {
@@ -909,7 +1010,7 @@ async function handleRegister(req, res, body) {
 async function handleRequestRecovery(req, res, body) {
   const email = emailNormalizado(body?.email);
   if (email === MASTER_EMAIL) {
-    return sendJson(res, 400, { error: 'A senha master é redefinida pelo botão "Acesso Master" (troca de senha após entrar).' });
+    return sendJson(res, 400, { error: 'Para a senha master, use "Esqueci a senha master" dentro do Acesso Master.' });
   }
   const db = await ensureDatabaseLoaded();
   const usuario = db.usuarios.find((u) => emailNormalizado(u.email) === email && u.role !== 'MASTER');
@@ -1013,6 +1114,7 @@ export default async function handler(req, res) {
     if (req.method === 'POST' && pathname === '/auth/setup-master') return handleSetupMaster(req, res, body);
     if (req.method === 'POST' && pathname === '/auth/login') return handleLogin(req, res, body);
     if (req.method === 'POST' && pathname === '/auth/master-login') return handleMasterLogin(req, res, body);
+    if (req.method === 'POST' && pathname === '/auth/master-recovery') return handleMasterRecovery(req, res, body);
     if (req.method === 'POST' && pathname === '/auth/register') return handleRegister(req, res, body);
     if (req.method === 'POST' && pathname === '/auth/request-recovery') return handleRequestRecovery(req, res, body);
     if (req.method === 'POST' && pathname === '/auth/reset-password') return handleResetPassword(req, res, body);

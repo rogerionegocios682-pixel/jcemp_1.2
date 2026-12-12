@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JC Emp Gestor v1.9 — Gestão de Despacho e Entregas</title>
+  <title>JC Emp Gestor v1.10 — Gestão de Despacho e Entregas</title>
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -266,7 +266,7 @@
         </div>
         <div class="flex items-center justify-center gap-2">
           <h1 class="text-2xl font-extrabold text-white tracking-tight">JC Emp Gestor</h1>
-          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.9</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">v1.10</span>
         </div>
         <p class="text-slate-400 text-sm mt-1">Central de Despacho e Controle de Entregas</p>
       </div>
@@ -421,8 +421,38 @@
             <i data-lucide="shield-check" class="w-4 h-4"></i>
             <span>Entrar como Master</span>
           </button>
+          <div class="text-right">
+            <button type="button" id="btn-esqueci-senha-master" class="text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline transition">
+              Esqueci a senha master
+            </button>
+          </div>
           <button type="button" id="btn-voltar-login-master" class="w-full py-3 px-4 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-xl border border-slate-300 transition">
             Voltar ao login de cliente
+          </button>
+        </form>
+
+        <form id="form-recuperar-master" class="space-y-4 hidden">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Recuperar senha master</h2>
+            <p class="text-sm text-slate-500 mt-0.5">Só o dono do sistema consegue: crie a variável <strong>MASTER_RECOVERY_CODE</strong> na Vercel (projeto jcemp12, ambiente Produção) com um código forte temporário de pelo menos 16 caracteres, reimplante e digite o mesmo código abaixo com a nova senha master. Depois de recuperar, apague a variável na Vercel e reimplante de novo.</p>
+          </div>
+          <div>
+            <label for="recuperar-master-codigo" class="block text-sm font-semibold text-slate-700 mb-1.5">Código de recuperação (o da Vercel)</label>
+            <input type="password" id="recuperar-master-codigo" required autocomplete="off" placeholder="Código criado na Vercel" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+          </div>
+          <div>
+            <label for="recuperar-master-nova-senha" class="block text-sm font-semibold text-slate-700 mb-1.5">Nova senha master</label>
+            <input type="password" id="recuperar-master-nova-senha" required minlength="8" placeholder="Mínimo 8 caracteres" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+          </div>
+          <div>
+            <label for="recuperar-master-nova-senha-confirm" class="block text-sm font-semibold text-slate-700 mb-1.5">Confirmar nova senha master</label>
+            <input type="password" id="recuperar-master-nova-senha-confirm" required minlength="8" placeholder="Repita a senha" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition" />
+          </div>
+          <button type="submit" class="w-full py-3.5 px-4 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md transition">
+            Redefinir senha master
+          </button>
+          <button type="button" id="btn-voltar-master-recuperar" class="w-full py-3 px-4 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded-xl border border-slate-300 transition">
+            Voltar ao Acesso Master
           </button>
         </form>
 
@@ -504,7 +534,7 @@
         <div>
           <div class="flex items-center gap-1.5">
             <span class="font-bold text-base leading-tight">JC Emp Gestor</span>
-            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.9</span>
+            <span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.10</span>
           </div>
           <span class="text-[11px] text-slate-400 block" id="mobile-user-role">Administrador</span>
         </div>
@@ -529,7 +559,7 @@
             <div>
               <div class="flex items-center gap-2">
                 <h2 class="font-extrabold text-white text-base tracking-tight leading-none">JC Emp Gestor</h2>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.9</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-brand-400 border border-slate-700">v1.10</span>
               </div>
               <span class="text-xs text-slate-400 mt-1 block">Despacho & Logística</span>
             </div>
@@ -2359,7 +2389,7 @@
     }
 
     function showAuthForm(formId) {
-      ['form-login', 'form-cadastro-loja', 'form-master-login', 'form-setup-admin', 'form-recuperar-senha'].forEach(id => {
+      ['form-login', 'form-cadastro-loja', 'form-master-login', 'form-setup-admin', 'form-recuperar-senha', 'form-recuperar-master'].forEach(id => {
         document.getElementById(id).classList.toggle('hidden', id !== formId);
       });
       document.getElementById('login-error').classList.add('hidden');
@@ -2417,7 +2447,7 @@
       if (!recuperacaoEmail) {
         const email = document.getElementById('recuperar-email').value.trim().toLowerCase();
         if (emailNormalizado(email) === MASTER_EMAIL) {
-          errText.textContent = 'A senha master é redefinida pelo botão "Acesso Master" (troca de senha após entrar).';
+          errText.textContent = 'Para a senha master, use "Esqueci a senha master" dentro do Acesso Master.';
           errBox.classList.remove('hidden');
           return;
         }
@@ -2526,6 +2556,50 @@
 
     document.getElementById('btn-voltar-login-master').addEventListener('click', function () {
       showAuthForm('form-login');
+    });
+
+    document.getElementById('btn-esqueci-senha-master').addEventListener('click', function () {
+      document.getElementById('form-recuperar-master').reset();
+      showAuthForm('form-recuperar-master');
+    });
+
+    document.getElementById('btn-voltar-master-recuperar').addEventListener('click', function () {
+      document.getElementById('form-recuperar-master').reset();
+      showAuthForm('form-master-login');
+    });
+
+    // Recuperação da senha master: o servidor só aceita se o dono tiver
+    // criado MASTER_RECOVERY_CODE na Vercel. Sem fallback local — código e
+    // nova senha vão direto para a API e nunca ficam salvos no navegador.
+    document.getElementById('form-recuperar-master').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const codigo = document.getElementById('recuperar-master-codigo').value;
+      const novaSenha = document.getElementById('recuperar-master-nova-senha').value;
+      const confirmacao = document.getElementById('recuperar-master-nova-senha-confirm').value;
+      const errBox = document.getElementById('login-error');
+      const errText = document.getElementById('login-error-text');
+      if (novaSenha.length < 8 || novaSenha !== confirmacao) {
+        errText.textContent = 'A nova senha master precisa ter pelo menos 8 caracteres e a confirmação deve ser igual.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      errBox.classList.add('hidden');
+      try {
+        const resp = await apiFetch('/auth/master-recovery', {
+          method: 'POST',
+          body: { codigo, novaSenha }
+        });
+        this.reset();
+        showAuthForm('form-master-login');
+        document.getElementById('login-info-text').textContent =
+          (resp && resp.message) || 'Senha master redefinida. Entre com a nova senha.';
+        document.getElementById('login-info').classList.remove('hidden');
+      } catch (err) {
+        errText.textContent = isErroRede(err)
+          ? 'Sem conexão com o servidor. A recuperação da senha master precisa do servidor no ar; tente de novo.'
+          : (err.message || 'Não foi possível recuperar a senha master. Tente novamente.');
+        errBox.classList.remove('hidden');
+      }
     });
 
     document.getElementById('btn-voltar-login-setup').addEventListener('click', function () {
@@ -4775,7 +4849,7 @@
         doc.setTextColor(255, 255, 255);
         doc.setFontSize(16);
         doc.setFont('helvetica', 'bold');
-        doc.text('JC Emp Gestor v1.9 — ' + lastReportExportData.title, 14, 12);
+        doc.text('JC Emp Gestor v1.10 — ' + lastReportExportData.title, 14, 12);
 
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
