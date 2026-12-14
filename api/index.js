@@ -1272,6 +1272,183 @@ async function handlePostState(req, res, body) {
 }
 
 // ---------------------------------------------------------------------------
+// Migração temporária Jc-2 -> JC Emp (nov+dez/2026), autorizada por Rogerio
+// em 2026-12-13. Endpoint protegido por segredo descartável (só o hash fica
+// no código) e removido logo após a importação. Backup do estado anterior
+// em tabela própria antes de qualquer escrita; importação idempotente.
+// ---------------------------------------------------------------------------
+const MIGRACAO_JC2_SECRET_HASH = 'b539e33c91a9a8423fac71cb2b08b6d39a3e2e153cb7e48129fb597bdcc1429d';
+const MIGRACAO_JC2_CORTE_MS = Date.UTC(2026, 10, 1); // 2026-11-01T00:00Z (recorte do preview: 2.365)
+const MIGRACAO_JC2_BACKUP_TABLE = 'jcemp_state_backup_20261213';
+
+function migracaoAutorizada(req) {
+  const segredo = String(req.headers?.['x-migracao-secret'] || '');
+  if (!segredo) return false;
+  const hash = crypto.createHash('sha256').update(segredo).digest('hex');
+  try { return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(MIGRACAO_JC2_SECRET_HASH)); } catch { return false; }
+}
+
+function normBairro(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase().replace(/\s+/g, ' ');
+}
+
+function resumoMigracao(db) {
+  const pedidosJc2 = db.pedidos.filter((p) => String(p.id).startsWith('ped-jc2-'));
+  const porMes = {};
+  let total = 0;
+  for (const p of pedidosJc2) {
+    const mes = String(p.despachadoEm || '').slice(0, 7);
+    porMes[mes] = (porMes[mes] || 0) + 1;
+    total += Number(p.valorTaxa) || 0;
+  }
+  return {
+    revisao: currentRevision(),
+    contagens: {
+      usuarios: db.usuarios.length, empresas: db.empresas.length, lojas: db.lojas.length,
+      motoboys: db.motoboys.length, bairros: db.bairros.length, pedidos: db.pedidos.length,
+      notasFiscais: db.notasFiscais.length,
+    },
+    jc2: {
+      empresas: db.empresas.filter((x) => String(x.id).startsWith('emp-jc2-')).length,
+      lojas: db.lojas.filter((x) => String(x.id).startsWith('loj-jc2-')).length,
+      motoboys: db.motoboys.filter((x) => String(x.id).startsWith('mot-jc2-')).length,
+      bairros: db.bairros.filter((x) => String(x.id).startsWith('bai-jc2-')).length,
+      pedidos: pedidosJc2.length, porMes, totalTaxas: Number(total.toFixed(2)),
+    },
+    masters: db.usuarios.filter((u) => u.role === 'MASTER').map((u) => emailNormalizado(u.email)),
+    jc: (() => { const j = db.usuarios.find((u) => emailNormalizado(u.email) === JCEMP_EMAIL); return j ? { role: j.role, statusAcesso: getStatusAcesso(j) } : null; })(),
+    tamanhoDocumentoBytes: Buffer.byteLength(JSON.stringify(db)),
+  };
+}
+
+async function buscarFonteJc2() {
+  const resp = await fetch('https://jc-2-826f3-default-rtdb.firebaseio.com/.json', { signal: AbortSignal.timeout(30000) });
+  if (!resp.ok) throw new Error('Firebase Jc-2 respondeu HTTP ' + resp.status);
+  const src = await resp.json();
+  if (!src || typeof src !== 'object' || !src.empresas || !src.motoboys || !src.entregas) {
+    throw new Error('Fonte Jc-2 sem empresas/motoboys/entregas.');
+  }
+  return src;
+}
+
+async function handleMigracaoJc2(req, res, body) {
+  if (!migracaoAutorizada(req)) return sendJson(res, 403, { error: 'Não autorizado.' });
+  const db = await ensureDatabaseLoaded();
+  normalizeDatabaseShape(db);
+  const acao = String(body?.acao || 'status');
+
+  if (acao === 'status') {
+    let backup = null;
+    const sql = getNeonSql();
+    if (sql) {
+      try {
+        const rows = await sql.query(`SELECT count(*)::int AS n, min(revision)::bigint AS revisao_min FROM ${MIGRACAO_JC2_BACKUP_TABLE}`);
+        backup = rows?.[0] || null;
+      } catch { backup = { n: 0 }; }
+    }
+    return sendJson(res, 200, { ok: true, backend: getDatabaseBackendInfo(), backup, ...resumoMigracao(db) });
+  }
+
+  if (acao !== 'run' && acao !== 'verify') return sendJson(res, 400, { error: 'Ação inválida.' });
+
+  const masters = db.usuarios.filter((u) => u.role === 'MASTER');
+  const admin = db.usuarios.find((u) => emailNormalizado(u.email) === JCEMP_EMAIL);
+  if (masters.length !== 1 || emailNormalizado(masters[0].email) !== MASTER_EMAIL) {
+    return sendJson(res, 409, { error: 'Master não é único/Rogerio. Migração abortada.', masters: masters.map((u) => emailNormalizado(u.email)) });
+  }
+  if (!admin || admin.role !== 'ADMIN_LOJA') {
+    return sendJson(res, 409, { error: 'Admin JC ausente ou não é ADMIN_LOJA. Migração abortada.' });
+  }
+
+  const src = await buscarFonteJc2();
+  const entregasFiltradas = Object.entries(src.entregas).filter(([, e]) => Number(e.data_entrega) >= MIGRACAO_JC2_CORTE_MS);
+  const esperado = {
+    empresas: Object.keys(src.empresas).length,
+    motoboys: Object.keys(src.motoboys).length,
+    entregasTotal: Object.keys(src.entregas).length,
+    entregasNovDez: entregasFiltradas.length,
+    totalTaxasNovDez: Number(entregasFiltradas.reduce((s, [, e]) => s + (Number(e.taxa_entrega) || 0), 0).toFixed(2)),
+  };
+
+  if (acao === 'verify') {
+    const ids = new Set(db.pedidos.map((p) => p.id));
+    const faltando = entregasFiltradas.filter(([id]) => !ids.has('ped-jc2-' + id)).length;
+    return sendJson(res, 200, { ok: true, esperado, faltando, ...resumoMigracao(db) });
+  }
+
+  // Limite de lojas do login JC
+  const lojasNovas = Object.keys(src.empresas).filter((id) => !db.lojas.find((x) => x.id === 'loj-jc2-' + id)).length;
+  const lojasJc = db.lojas.filter((l) => (l.donoId || l.criadoPorId) === admin.id).length;
+  if (lojasJc + lojasNovas > MAX_LOJAS_POR_LOGIN) {
+    return sendJson(res, 409, { error: 'Limite de lojas do login JC seria excedido. Migração abortada.', lojasJc, lojasNovas });
+  }
+
+  // Backup do estado de produção ANTES de escrever (só o primeiro, pré-migração)
+  let backup = null;
+  const sql = getNeonSql();
+  if (!sql) return sendJson(res, 500, { error: 'Neon não configurado. Migração abortada.' });
+  await sql.query(`CREATE TABLE IF NOT EXISTS ${MIGRACAO_JC2_BACKUP_TABLE} (
+    id serial PRIMARY KEY, revision bigint, data jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`);
+  const existentes = await sql.query(`SELECT count(*)::int AS n FROM ${MIGRACAO_JC2_BACKUP_TABLE}`);
+  if (!existentes?.[0]?.n) {
+    const rows = await sql.query(
+      `INSERT INTO ${MIGRACAO_JC2_BACKUP_TABLE} (revision, data) VALUES ($1, $2::jsonb) RETURNING id, revision`,
+      [currentRevision(), JSON.stringify(db)]
+    );
+    backup = { criado: true, ...(rows?.[0] || {}) };
+  } else {
+    backup = { criado: false, jaExistia: true, registros: existentes[0].n };
+  }
+
+  const donoId = admin.id;
+  const report = { empresas: 0, lojas: 0, motoboys: 0, bairros: 0, pedidos: 0, jaExistiam: 0, taxasZeradas: 0, taxasAbsurdas: 0 };
+  const empMap = {}, motMap = {}, baiMap = {};
+  for (const [id, e] of Object.entries(src.empresas)) {
+    const empId = 'emp-jc2-' + id, lojId = 'loj-jc2-' + id;
+    empMap[id] = lojId;
+    if (!db.empresas.find((x) => x.id === empId)) { db.empresas.push({ id: empId, nome: e.nome_fantasia || '', cnpj: e.cnpj || '', fiscal: novoFiscalVazio(), proximoNumeroNF: 1, donoId, origem: 'jc2' }); report.empresas++; }
+    if (!db.lojas.find((x) => x.id === lojId)) { db.lojas.push({ id: lojId, nome: e.nome_fantasia || '', empresaId: empId, telefone: '', criadoPorId: donoId, donoId, origem: 'jc2' }); report.lojas++; }
+  }
+  for (const [id, m] of Object.entries(src.motoboys)) {
+    const mid = 'mot-jc2-' + id;
+    motMap[id] = mid;
+    if (!db.motoboys.find((x) => x.id === mid)) { db.motoboys.push({ id: mid, nome: m.nome || '', telefone: m.telefone || '', cpf: m.cpf || '', placa: '', valorCorrida: null, ativo: true, donoId, origem: 'jc2' }); report.motoboys++; }
+  }
+  const grupos = {};
+  for (const e of Object.values(src.entregas)) { const k = normBairro(e.bairro_entrega); (grupos[k] ??= []).push(Number(e.taxa_entrega) || 0); }
+  for (const [nome, taxas] of Object.entries(grupos)) {
+    const freq = {}; taxas.forEach((t) => { freq[t] = (freq[t] || 0) + 1; });
+    const modal = Number(Object.entries(freq).sort((a, b) => b[1] - a[1])[0][0]);
+    const bid = 'bai-jc2-' + nome.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    baiMap[nome] = bid;
+    if (!db.bairros.find((x) => x.id === bid)) { db.bairros.push({ id: bid, nome, taxa: modal, donoId, origem: 'jc2' }); report.bairros++; }
+  }
+  const pedidosExistentes = new Set(db.pedidos.map((p) => p.id));
+  for (const [id, e] of entregasFiltradas) {
+    const pid = 'ped-jc2-' + id;
+    const taxa = Number(e.taxa_entrega) || 0;
+    if (taxa === 0) report.taxasZeradas++;
+    if (taxa > 50) report.taxasAbsurdas++;
+    if (pedidosExistentes.has(pid)) { report.jaExistiam++; continue; }
+    db.pedidos.push({
+      id: pid, numeroPedido: String(e.numero_pedido ?? ''), codigoPedido: String(e.numero_pedido ?? ''),
+      clienteNome: e.nome_cliente || '', clienteTelefone: '', lojaId: empMap[e.empresa_id],
+      bairroId: baiMap[normBairro(e.bairro_entrega)], valorTaxa: taxa, motoboyId: motMap[e.motoboy_id],
+      status: 'ENTREGUE', despachadoEm: new Date(Number(e.data_entrega)).toISOString(),
+      donoId, origemHistorica: 'jc2', origemId: id,
+    });
+    report.pedidos++;
+  }
+  normalizeUserRoles(db);
+  if (!Array.isArray(db.auditoriaMaster)) db.auditoriaMaster = [];
+  db.auditoriaMaster.push({ acao: 'MIGRACAO_JC2_NOV_DEZ_2026', em: new Date().toISOString(), origem: 'MIGRACAO_AUTORIZADA', importados: report, esperado });
+  if (db.auditoriaMaster.length > 50) db.auditoriaMaster = db.auditoriaMaster.slice(-50);
+  queuePersist(db);
+  await flushDatabaseWrites();
+  return sendJson(res, 200, { ok: true, backup, esperado, importados: report, ...resumoMigracao(db) });
+}
+
+// ---------------------------------------------------------------------------
 // Entrypoint (função serverless da Vercel — Node ESM, sem build)
 // ---------------------------------------------------------------------------
 export default async function handler(req, res) {
@@ -1307,6 +1484,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET' && pathname.startsWith('/tracking/')) return handleTrackingPublic(req, res, pathname.slice('/tracking/'.length));
     if (req.method === 'GET' && pathname === '/state') return handleGetState(req, res);
     if (req.method === 'POST' && pathname === '/state') return handlePostState(req, res, body);
+    if (req.method === 'POST' && pathname === '/migracao-jc2-20261213') return handleMigracaoJc2(req, res, body);
 
     return sendJson(res, 404, { error: 'Rota não encontrada.' });
   } catch (err) {
