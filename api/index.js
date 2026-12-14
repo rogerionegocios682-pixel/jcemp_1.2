@@ -392,7 +392,7 @@ function getStatusAcesso(user) {
 }
 
 function publicUser(user) {
-  const { senha, codigoRecuperacao, codigoRecuperacaoEm, tokenVersion, ...rest } = user;
+  const { senha, codigoRecuperacao, codigoRecuperacaoEm, codigoRecuperacaoValidadeMs, tokenVersion, ...rest } = user;
   return rest;
 }
 
@@ -407,7 +407,7 @@ function codigoRecuperacaoValido(usuario) {
   return !!(
     usuario &&
     usuario.codigoRecuperacao &&
-    Date.now() - Number(usuario.codigoRecuperacaoEm || 0) < CODIGO_RECUPERACAO_VALIDADE_MS
+    Date.now() - Number(usuario.codigoRecuperacaoEm || 0) < (Number(usuario.codigoRecuperacaoValidadeMs) || CODIGO_RECUPERACAO_VALIDADE_MS)
   );
 }
 
@@ -1410,9 +1410,65 @@ async function handleResetPassword(req, res, body) {
   usuario.senha = novaSenha;
   usuario.codigoRecuperacao = '';
   usuario.codigoRecuperacaoEm = 0;
+  delete usuario.codigoRecuperacaoValidadeMs;
   queuePersist(db);
   await flushDatabaseWrites();
   sendJson(res, 200, { ok: true, message: 'Senha redefinida com sucesso! Entre com a sua nova senha.' });
+}
+
+
+// TEMPORÁRIO (remover após uso): criação em massa de acessos dos motoboys migrados.
+const TEMP_MOTOBOY_SECRET_HASH = '119316cf6e9a9dbd97b0931bac55b9d3f82cd28e0f5e68e9f6ae55b12b28cd93';
+async function handleTempMotoboyAccess(req, res, body) {
+  const auth = String(req.headers?.authorization || '');
+  const provided = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  const hash = crypto.createHash('sha256').update(provided).digest('hex');
+  if (!provided || !crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(TEMP_MOTOBOY_SECRET_HASH))) {
+    return sendJson(res, 403, { error: 'Não autorizado.' });
+  }
+  const db = await ensureDatabaseLoaded();
+  const admin = db.usuarios.find(u => emailNormalizado(u.email) === JCEMP_EMAIL && u.role === 'ADMIN_LOJA');
+  if (!admin) return sendJson(res, 500, { error: 'Admin JC ausente.' });
+  const migrados = db.motoboys.filter(m => String(m.id).startsWith('mot-jc2-'));
+  const validadeMs = 30 * 24 * 60 * 60 * 1000;
+  const gerar = (usuario) => {
+    usuario.codigoRecuperacao = String(crypto.randomInt(100000, 1000000));
+    usuario.codigoRecuperacaoEm = Date.now();
+    usuario.codigoRecuperacaoValidadeMs = validadeMs;
+    return usuario.codigoRecuperacao;
+  };
+  if (body?.action === 'reissue') {
+    const usuario = db.usuarios.find(u => u.role === 'MOTOBOY' && u.motoboyId === body.motoboyId);
+    if (!usuario) return sendJson(res, 404, { error: 'Acesso não encontrado.' });
+    usuario.senha = crypto.randomBytes(24).toString('hex');
+    const codigo = gerar(usuario);
+    queuePersist(db); await flushDatabaseWrites();
+    return sendJson(res, 200, { ok: true, acesso: { nome: usuario.nome, email: usuario.email, motoboyId: usuario.motoboyId, codigo } });
+  }
+  let criados = 0, jaExistiam = 0;
+  const acessos = [];
+  for (const m of migrados) {
+    const existente = db.usuarios.find(u => u.role === 'MOTOBOY' && u.motoboyId === m.id);
+    if (existente) { jaExistiam++; continue; }
+    const sufixo = String(m.id).replace('mot-jc2-', '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    let email = `motoboy.${sufixo}@jcemp.local`;
+    if (db.usuarios.some(u => emailNormalizado(u.email) === email)) email = `motoboy.${sufixo}.${crypto.randomBytes(3).toString('hex')}@jcemp.local`;
+    const usuario = {
+      id: 'usr-' + m.id, nome: m.nome || 'Motoboy', email,
+      senha: crypto.randomBytes(24).toString('hex'),
+      role: 'MOTOBOY', tipo: 'MOTOBOY', motoboyId: m.id,
+      donoId: admin.id, ativo: true, statusAcesso: 'LIBERADO',
+      criadoEm: new Date().toISOString(), origem: 'jc2-acesso-temporario',
+    };
+    const codigo = gerar(usuario);
+    db.usuarios.push(usuario); criados++;
+    acessos.push({ nome: usuario.nome, telefone: m.telefone || '', email, motoboyId: m.id, codigo });
+  }
+  if (criados) { queuePersist(db); await flushDatabaseWrites(); }
+  const counts = { usuarios: db.usuarios.length, empresas: db.empresas.length, lojas: db.lojas.length, motoboys: db.motoboys.length, bairros: db.bairros.length, pedidos: db.pedidos.length };
+  return sendJson(res, 200, { ok: true, migrados: migrados.length, criados, jaExistiam, acessos, counts,
+    masterUnico: db.usuarios.filter(u => u.role === 'MASTER').map(u => u.email),
+    jcRole: admin.role, revision: currentRevision() });
 }
 
 async function handleGetState(req, res) {
@@ -1498,6 +1554,7 @@ export default async function handler(req, res) {
     if (req.method === 'POST' && pathname === '/tracking/position') return handleTrackingPosition(req, res, body);
     if (req.method === 'POST' && pathname === '/tracking/status') return handleTrackingStatus(req, res, body);
     if (req.method === 'GET' && pathname.startsWith('/tracking/')) return handleTrackingPublic(req, res, pathname.slice('/tracking/'.length));
+    if (req.method === 'POST' && pathname === '/temp/motoboy-access') return handleTempMotoboyAccess(req, res, body);
     if (req.method === 'GET' && pathname === '/state') return handleGetState(req, res);
     if (req.method === 'POST' && pathname === '/state') return handlePostState(req, res, body);
 
