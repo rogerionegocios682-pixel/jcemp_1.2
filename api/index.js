@@ -40,6 +40,8 @@ const masterRecoveryAttempts = new Map(); // ip -> [timestamps de falhas]
 const FILE_FALLBACK = process.env.JCEMP_STATE_FILE || path.join('/tmp', 'jcemp_state.json');
 const TRACKING_FILE_FALLBACK = process.env.JCEMP_TRACKING_FILE || path.join('/tmp', 'jcemp_tracking.json');
 const TRACKING_TTL_MS = 24 * 60 * 60 * 1000;
+const BACKUP_RETENTION_DAYS = 30;
+const BACKUP_FILE_FALLBACK = process.env.JCEMP_BACKUP_FILE || path.join('/tmp', 'jcemp_backups.json');
 const ALLOWED_ORIGINS = [
   'https://rogerionegocios682-pixel.github.io',
 ];
@@ -794,6 +796,193 @@ async function handleTrackingStatus(req, res, body) {
   sendJson(res, 200, { ok: true, jaConfirmado: jaEntregue, status: pedido.status });
 }
 
+
+// ---------------------------------------------------------------------------
+// Backup diário (padrão TurismoOS): snapshot datado do documento inteiro em
+// tabela própria no Neon, retenção de 30 dias, cron 03:00 America/Recife
+// (06:00 UTC no vercel.json). Rota do cron protegida por CRON_SECRET /
+// BACKUP_SECRET (Bearer, comparação em tempo constante). Status e teste de
+// restauração só para o master; restauração NUNCA grava em produção, só em
+// tabela de teste fora de produção. Snapshot completo fica só no banco
+// (contém senhas em texto puro, como o estado atual — hash é melhoria futura).
+// ---------------------------------------------------------------------------
+let backupTableReady = null;
+let lastBackupError = null;
+
+function resolveBackupTable() {
+  if (process.env.VERCEL_ENV === 'production') return 'jcemp_backups_v1';
+  if (process.env.VERCEL_ENV === 'preview') return 'jcemp_backups_preview_v1';
+  return 'jcemp_backups_dev_v1';
+}
+function resolveRestoreTestTable() {
+  if (process.env.VERCEL_ENV === 'production') return 'jcemp_state_restore_test_v2';
+  if (process.env.VERCEL_ENV === 'preview') return 'jcemp_state_preview_restore_test_v2';
+  return 'jcemp_state_dev_restore_test_v2';
+}
+function backupSecret() {
+  const v = (process.env.CRON_SECRET || process.env.BACKUP_SECRET || '').trim();
+  return v.length >= 16 ? v : null;
+}
+function backupCounts(db) {
+  return {
+    usuarios: db.usuarios.length, empresas: db.empresas.length,
+    lojas: db.lojas.length, motoboys: db.motoboys.length,
+    bairros: db.bairros.length, pedidos: db.pedidos.length,
+    notasFiscais: db.notasFiscais.length,
+  };
+}
+function readBackupFallback() {
+  try {
+    if (fs.existsSync(BACKUP_FILE_FALLBACK)) {
+      const parsed = JSON.parse(fs.readFileSync(BACKUP_FILE_FALLBACK, 'utf-8'));
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [];
+}
+function writeBackupFallback(list) {
+  try { fs.writeFileSync(BACKUP_FILE_FALLBACK, JSON.stringify(list)); } catch {}
+}
+async function ensureBackupTable(sql) {
+  if (!backupTableReady) {
+    const table = resolveBackupTable();
+    backupTableReady = sql.query(
+      `CREATE TABLE IF NOT EXISTS ${table} (
+         id bigserial PRIMARY KEY,
+         created_at timestamptz NOT NULL DEFAULT now(),
+         revision bigint NOT NULL DEFAULT 0,
+         data jsonb NOT NULL,
+         counts jsonb NOT NULL DEFAULT '{}'::jsonb,
+         size_bytes bigint NOT NULL DEFAULT 0,
+         hash text NOT NULL DEFAULT ''
+       )`
+    ).catch((err) => { backupTableReady = null; throw err; });
+  }
+  return backupTableReady;
+}
+async function runBackup() {
+  const db = await ensureDatabaseLoaded();
+  await flushDatabaseWrites();
+  const serialized = JSON.stringify(db);
+  const hash = crypto.createHash('sha256').update(serialized).digest('hex');
+  const counts = backupCounts(db);
+  const revision = currentRevision();
+  const sizeBytes = Buffer.byteLength(serialized, 'utf-8');
+  const sql = getNeonSql();
+  let id; let createdAt; let removidos = 0;
+  if (!sql) {
+    const list = readBackupFallback();
+    id = (list.reduce((m, b) => Math.max(m, Number(b.id) || 0), 0) || 0) + 1;
+    createdAt = new Date().toISOString();
+    list.push({ id, createdAt, revision, data: db, counts, sizeBytes, hash });
+    const limite = Date.now() - BACKUP_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+    const kept = list.filter((b) => new Date(b.createdAt).getTime() >= limite);
+    removidos = list.length - kept.length;
+    writeBackupFallback(kept);
+  } else {
+    await ensureBackupTable(sql);
+    const table = resolveBackupTable();
+    const rows = await sql.query(
+      `INSERT INTO ${table} (revision, data, counts, size_bytes, hash)
+       VALUES ($1, $2::jsonb, $3::jsonb, $4, $5) RETURNING id, created_at`,
+      [revision, serialized, JSON.stringify(counts), sizeBytes, hash]);
+    const row = Array.isArray(rows) ? rows[0] : {};
+    id = Number(row.id); createdAt = row.created_at;
+    const del = await sql.query(
+      `DELETE FROM ${table} WHERE created_at < now() - interval '${BACKUP_RETENTION_DAYS} days' RETURNING id`);
+    removidos = Array.isArray(del) ? del.length : 0;
+  }
+  lastBackupError = null;
+  return { id, createdAt, revision, counts, sizeBytes, hash, removidos, tabela: sql ? resolveBackupTable() : 'arquivo' };
+}
+async function latestBackupMeta() {
+  const sql = getNeonSql();
+  if (!sql) {
+    const list = readBackupFallback();
+    const b = list[list.length - 1];
+    return b ? { id: b.id, createdAt: b.createdAt, revision: b.revision, counts: b.counts, sizeBytes: b.sizeBytes } : null;
+  }
+  await ensureBackupTable(sql);
+  const rows = await sql.query(
+    `SELECT id, created_at, revision, counts, size_bytes FROM ${resolveBackupTable()} ORDER BY id DESC LIMIT 1`);
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row) return null;
+  return { id: Number(row.id), createdAt: row.created_at, revision: Number(row.revision),
+    counts: typeof row.counts === 'string' ? JSON.parse(row.counts) : row.counts,
+    sizeBytes: Number(row.size_bytes) };
+}
+async function getBackupById(id) {
+  const sql = getNeonSql();
+  if (!sql) return readBackupFallback().find((b) => Number(b.id) === Number(id)) || null;
+  await ensureBackupTable(sql);
+  const rows = await sql.query(
+    `SELECT id, created_at, revision, data, counts, size_bytes, hash FROM ${resolveBackupTable()} WHERE id = $1`, [id]);
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row) return null;
+  return { id: Number(row.id), createdAt: row.created_at, revision: Number(row.revision),
+    data: typeof row.data === 'string' ? JSON.parse(row.data) : row.data,
+    counts: typeof row.counts === 'string' ? JSON.parse(row.counts) : row.counts,
+    sizeBytes: Number(row.size_bytes), hash: row.hash };
+}
+async function backupStatusInfo() {
+  let ultimoBackup = null;
+  try { ultimoBackup = await latestBackupMeta(); } catch (err) { lastBackupError = err.message; }
+  return { configurado: backupSecret() !== null, tabela: resolveBackupTable(),
+    retencaoDias: BACKUP_RETENTION_DAYS, ultimoBackup, ultimoErro: lastBackupError };
+}
+async function handleBackupRun(req, res) {
+  const secret = backupSecret();
+  if (!secret) return sendJson(res, 503, { error: 'Backup não configurado: crie CRON_SECRET na Vercel.' });
+  const token = bearerToken(req) || '';
+  if (!timingSafeStringEqual(token, secret)) return sendJson(res, 401, { error: 'Não autorizado.' });
+  try {
+    const result = await runBackup();
+    return sendJson(res, 200, { ok: true, backup: result });
+  } catch (err) {
+    lastBackupError = err instanceof Error ? err.message : String(err);
+    return sendJson(res, 500, { error: 'Falha no backup: ' + lastBackupError });
+  }
+}
+async function handleBackupStatus(req, res) {
+  const auth = await requireAuth(req);
+  if (auth.error) return sendJson(res, 401, { error: auth.error });
+  if (!auth.isMaster) return sendJson(res, 403, { error: 'Só o master.' });
+  return sendJson(res, 200, { ok: true, backup: await backupStatusInfo() });
+}
+async function handleBackupRestore(req, res, body) {
+  const auth = await requireAuth(req);
+  if (auth.error) return sendJson(res, 401, { error: auth.error });
+  if (!auth.isMaster) return sendJson(res, 403, { error: 'Só o master.' });
+  const target = String(body?.target || 'restore-test');
+  if (target !== 'restore-test') {
+    return sendJson(res, 403, { error: 'Restauração pela API só para restore-test (fora de produção).' });
+  }
+  const meta = await latestBackupMeta();
+  const backupId = Number(body?.backupId) || (meta && meta.id);
+  if (!backupId) return sendJson(res, 404, { error: 'Nenhum backup encontrado.' });
+  const backup = await getBackupById(backupId);
+  if (!backup) return sendJson(res, 404, { error: 'Backup não encontrado.' });
+  const serialized = JSON.stringify(backup.data);
+  const hash = crypto.createHash('sha256').update(serialized).digest('hex');
+  const hashConfere = hash === backup.hash;
+  const sql = getNeonSql();
+  let destino;
+  if (!sql) {
+    destino = BACKUP_FILE_FALLBACK.replace(/\.json$/, '-restore-test.json');
+    fs.writeFileSync(destino, JSON.stringify({ data: backup.data, revision: backup.revision }));
+  } else {
+    destino = resolveRestoreTestTable();
+    await sql.query(`CREATE TABLE IF NOT EXISTS ${destino} (
+      id integer PRIMARY KEY CHECK (id = 1), data jsonb NOT NULL,
+      revision bigint NOT NULL DEFAULT 1, updated_at timestamptz NOT NULL DEFAULT now())`);
+    await sql.query(`INSERT INTO ${destino} (id, data, revision, updated_at)
+      VALUES (1, $1::jsonb, $2, now())
+      ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, revision = EXCLUDED.revision, updated_at = now()`,
+      [serialized, backup.revision || 1]);
+  }
+  return sendJson(res, 200, { ok: true, backupId, destino, counts: backupCounts(normalizeDatabaseShape(backup.data)), hashConfere });
+}
+
 // ---------------------------------------------------------------------------
 // Handlers
 // ---------------------------------------------------------------------------
@@ -803,6 +992,7 @@ async function handleHealth(req, res) {
     status: 'ok',
     ...getDatabaseBackendInfo(),
     recuperacaoMasterAtiva: masterRecoveryCode() !== null,
+    backup: await backupStatusInfo(),
   });
 }
 
@@ -1292,6 +1482,9 @@ export default async function handler(req, res) {
     const body = req.method === 'POST' ? await readBody(req) : {};
 
     if (req.method === 'GET' && pathname === '/health') return handleHealth(req, res);
+    if ((req.method === 'GET' || req.method === 'POST') && pathname === '/backup/run') return handleBackupRun(req, res);
+    if (req.method === 'GET' && pathname === '/backup/status') return handleBackupStatus(req, res);
+    if (req.method === 'POST' && pathname === '/backup/restore') return handleBackupRestore(req, res, body);
     if (req.method === 'POST' && pathname === '/auth/setup-master') return handleSetupMaster(req, res, body);
     if (req.method === 'POST' && pathname === '/auth/login') return handleLogin(req, res, body);
     if (req.method === 'POST' && pathname === '/auth/master-login') return handleMasterLogin(req, res, body);
