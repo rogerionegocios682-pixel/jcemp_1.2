@@ -400,6 +400,7 @@ function gerarCodigoRecuperacao(usuario) {
   const codigo = String(Math.floor(100000 + Math.random() * 900000));
   usuario.codigoRecuperacao = codigo;
   usuario.codigoRecuperacaoEm = Date.now();
+  delete usuario.codigoRecuperacaoValidadeMs;
   return codigo;
 }
 
@@ -1299,9 +1300,18 @@ async function handleLogin(req, res, body) {
     return sendJson(res, 400, { error: 'Este é o acesso master. Use o botão "Acesso Master".' });
   }
   const db = await ensureDatabaseLoaded();
-  const user = db.usuarios.find(
-    (u) => emailNormalizado(u.email) === email && u.role !== 'MASTER' && u.senha === senha
+  const candidato = db.usuarios.find(
+    (u) => emailNormalizado(u.email) === email && u.role !== 'MASTER'
   );
+  // Primeiro acesso do motoboy: o código temporário de 6 dígitos que ele
+  // recebeu entra direto como senha no login (sem passar pela recuperação,
+  // que gerava um código novo e apagava o dele). O código continua válido
+  // até expirar ou até ele definir uma senha própria na recuperação.
+  const user = candidato && (
+    candidato.senha === senha ||
+    (candidato.role === 'MOTOBOY' && codigoRecuperacaoValido(candidato) &&
+      candidato.codigoRecuperacao === senha.trim())
+  ) ? candidato : null;
   if (!user) {
     return sendJson(res, 401, { error: 'E-mail/código ou senha incorretos.' });
   }
@@ -1388,6 +1398,17 @@ async function handleRequestRecovery(req, res, body) {
   if (!usuario) {
     return sendJson(res, 404, { error: 'Não encontramos um acesso com este e-mail. Confira o e-mail ou cadastre a loja.' });
   }
+  // Não sobrescreve código ainda válido: era isso que apagava o código
+  // temporário do motoboy quando ele tocava em "Esqueci minha senha".
+  if (codigoRecuperacaoValido(usuario)) {
+    return sendJson(res, 200, {
+      ok: true,
+      jaTemCodigo: true,
+      message: usuario.role === 'MOTOBOY'
+        ? 'Você já tem um código válido: volte ao login e use o código de 6 dígitos que recebeu como senha. Se perdeu o código, peça ao administrador master.'
+        : 'Você já tem um código de recuperação válido. Use o código que recebeu ou peça ao administrador master.',
+    });
+  }
   gerarCodigoRecuperacao(usuario);
   queuePersist(db);
   await flushDatabaseWrites();
@@ -1415,7 +1436,6 @@ async function handleResetPassword(req, res, body) {
   await flushDatabaseWrites();
   sendJson(res, 200, { ok: true, message: 'Senha redefinida com sucesso! Entre com a sua nova senha.' });
 }
-
 
 async function handleGetState(req, res) {
   const auth = await requireAuth(req);
