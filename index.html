@@ -374,7 +374,7 @@
         <form id="form-recuperar-senha" class="space-y-4 hidden">
           <div>
             <h2 class="text-lg font-bold text-slate-900">Recuperar senha</h2>
-            <p class="text-sm text-slate-500 mt-0.5">Informe seu e-mail de acesso. Um código de recuperação de 6 dígitos será gerado — peça o código ao administrador master (ele aparece no Painel Master) e use-o abaixo para definir uma nova senha.</p>
+            <p class="text-sm text-slate-500 mt-0.5">Motoboy: não precisa recuperar — volte ao login e use o código de 6 dígitos que você recebeu como senha. Para os demais acessos, informe o e-mail: um código de recuperação será gerado e aparece no Painel Master.</p>
           </div>
           <div id="recuperar-etapa-1">
             <div>
@@ -2561,9 +2561,12 @@
 
       // Login local (offline): só usado quando a API está inalcançável.
       function loginLocal() {
-        const user = db.usuarios.find(
-          u => emailNormalizado(u.email) === loginInput && u.role !== 'MASTER' && u.senha === senhaInput
+        const candidato = db.usuarios.find(
+          u => emailNormalizado(u.email) === loginInput && u.role !== 'MASTER'
         );
+        const user = candidato && (candidato.senha === senhaInput ||
+          (candidato.role === 'MOTOBOY' && codigoRecuperacaoValido(candidato) &&
+            candidato.codigoRecuperacao === senhaInput.trim())) ? candidato : null;
         if (!user) {
           errText.textContent = 'E-mail/código ou senha incorretos.';
           errBox.classList.remove('hidden');
@@ -2632,20 +2635,21 @@
     // aparece no Painel Master — o cliente pede o código ao master (ex.:
     // por WhatsApp) e usa-o para definir uma nova senha. Vale por 24h.
     // =========================================================================
-    const CODIGO_RECUPERACAO_VALIDADE_MS = 24 * 60 * 60 * 1000;
+    const CODIGO_RECUPERACAO_VALIDADE_MS = 24 * 60 * 60 * 1000; // códigos temporários de motoboy têm validade própria (30 dias)
     let recuperacaoEmail = '';
 
     function gerarCodigoRecuperacao(usuario) {
       const codigo = String(Math.floor(100000 + Math.random() * 900000));
       usuario.codigoRecuperacao = codigo;
       usuario.codigoRecuperacaoEm = Date.now();
+      delete usuario.codigoRecuperacaoValidadeMs;
       saveDB();
       return codigo;
     }
 
     function codigoRecuperacaoValido(usuario) {
       return !!(usuario && usuario.codigoRecuperacao &&
-        (Date.now() - Number(usuario.codigoRecuperacaoEm || 0)) < CODIGO_RECUPERACAO_VALIDADE_MS);
+        (Date.now() - Number(usuario.codigoRecuperacaoEm || 0)) < (Number(usuario.codigoRecuperacaoValidadeMs) || CODIGO_RECUPERACAO_VALIDADE_MS));
     }
 
     function mostrarEtapaRecuperacao(etapa) {
@@ -2684,7 +2688,14 @@
         // API primeiro: em sucesso avança para a etapa 2. Erro do
         // servidor mostra a mensagem dele; só sem rede cai no fluxo local.
         try {
-          await apiFetch('/auth/request-recovery', { method: 'POST', body: { email } });
+          const respRec = await apiFetch('/auth/request-recovery', { method: 'POST', body: { email } });
+          if (respRec && respRec.jaTemCodigo) {
+            showAuthForm('form-login');
+            document.getElementById('login-email').value = email;
+            document.getElementById('login-info-text').textContent = respRec.message;
+            document.getElementById('login-info').classList.remove('hidden');
+            return;
+          }
           recuperacaoEmail = email;
           mostrarEtapaRecuperacao(2);
           showToast('Código de recuperação solicitado. Peça o código ao administrador master.');
@@ -2702,6 +2713,15 @@
         if (!usuario) {
           errText.textContent = 'Não encontramos um acesso com este e-mail. Confira o e-mail ou cadastre a loja.';
           errBox.classList.remove('hidden');
+          return;
+        }
+        if (codigoRecuperacaoValido(usuario)) {
+          showAuthForm('form-login');
+          document.getElementById('login-email').value = email;
+          document.getElementById('login-info-text').textContent = usuario.role === 'MOTOBOY'
+            ? 'Você já tem um código válido: use o código de 6 dígitos que recebeu como senha no login.'
+            : 'Você já tem um código de recuperação válido. Use o código que recebeu ou peça ao administrador master.';
+          document.getElementById('login-info').classList.remove('hidden');
           return;
         }
         gerarCodigoRecuperacao(usuario);
@@ -2754,6 +2774,7 @@
       usuario.senha = novaSenha;
       usuario.codigoRecuperacao = '';
       usuario.codigoRecuperacaoEm = 0;
+      delete usuario.codigoRecuperacaoValidadeMs;
       saveDB();
       recuperacaoEmail = '';
       this.reset();
